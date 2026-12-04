@@ -172,7 +172,7 @@ function buildRoleList(room) {
       : presetCounts(room.settings.preset === 'custom' ? 'klasik' : room.settings.preset, n);
     let list = [];
     for (const [role, c] of Object.entries(counts)) for (let i = 0; i < c; i++) list.push(role);
-    if (!list.includes('werewolf')) list.push('werewolf');
+    if (!list.includes('werewolf') && list.length < n) list.push('werewolf');
     while (list.length < n) list.push('villager');
     if (list.length > n) list = list.slice(0, n); // kelebihan dipotong dari akhir (bukan Werewolf)
     return shuffle(list);
@@ -188,6 +188,18 @@ function startGame(room) {
   if (room.phase !== 'lobby') return { error: 'Game sudah dimulai.' };
   if (room.players.size < 6) return { error: 'Minimal 6 pemain untuk mulai.' };
   if (room.players.size > MAX_PLAYERS) return { error: `Maksimal ${MAX_PLAYERS} pemain.` };
+  // Mode manual: total peran harus sama dengan jumlah pemain, minimal
+  // 1 Werewolf dan 2 Warga — kalau tidak, tolak mulai (client juga
+  // menonaktifkan tombol Mulai, ini pengaman di server).
+  if (room.settings.manual && Object.keys(room.settings.roleCounts).length) {
+    const counts = room.settings.roleCounts;
+    const total = Object.values(counts).reduce((a, b) => a + (b || 0), 0);
+    const n = room.players.size;
+    if (total !== n) return { error: `Total peran (${total}) belum sama dengan jumlah pemain (${n}).` };
+    if ((counts.werewolf || 0) < 1) return { error: 'Minimal 1 Werewolf.' };
+    const villagers = counts.villager != null ? counts.villager : n - Object.entries(counts).filter(([k]) => k !== 'villager').reduce((a, [, v]) => a + (v || 0), 0);
+    if (villagers < 2) return { error: 'Minimal 2 Warga.' };
+  }
   const roles = buildRoleList(room);
   const players = [...room.players.values()];
   players.forEach((p, i) => {

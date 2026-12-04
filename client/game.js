@@ -89,9 +89,42 @@ function presetCounts(preset, n) {
 }
 function countsMatchPreset(counts, preset, n) {
   const want = presetCounts(preset, n);
-  const keys = new Set([...Object.keys(counts), ...Object.keys(want)]);
+  // Warga diabaikan saat membandingkan: di mode manual Warga adalah
+  // pengisi sisa (total - peran khusus), bukan bagian dari preset.
+  const keys = new Set([...Object.keys(counts).filter(k => k !== 'villager'), ...Object.keys(want)]);
   for (const k of keys) if ((counts[k] || 0) !== (want[k] || 0)) return false;
   return true;
+}
+// Maksimum tiap peran — sama dengan server/server.js.
+const CLIENT_ROLE_MAX = { werewolf: 6, villager: 20, seer: 1, doctor: 1, witch: 1, hunter: 1, cupid: 1, mayor: 1, apprentice: 1, mason: 3, minion: 1, alpha: 1, lone: 1, lycan: 1, tanner: 1 };
+function manualSpecialsSum(counts) { return Object.entries(counts || {}).filter(([k]) => k !== 'villager').reduce((a, [, v]) => a + (v || 0), 0); }
+function manualTotal(counts) { return Object.values(counts || {}).reduce((a, b) => a + (b || 0), 0); }
+// Peran yang paling tidak penting dipangkas dulu saat hitungan manual
+// harus mengecil (mis. jumlah pemain diturunkan).
+const MANUAL_TRIM_ORDER = ['mason', 'apprentice', 'mayor', 'lone', 'alpha', 'lycan', 'minion', 'cupid', 'tanner', 'hunter', 'witch', 'doctor', 'seer', 'werewolf'];
+// Rapikan hitungan manual agar totalnya selalu = jumlah pemain:
+// peran khusus dipertahankan sebisa mungkin, Warga mengisi sisa,
+// minimal 2 Warga kalau memungkinkan, dan Werewolf tidak pernah 0.
+function normalizeManualCounts(n) {
+  n = Math.min(20, Math.max(6, Number(n) || 8));
+  const counts = settings.roleCounts;
+  for (const k of Object.keys(counts)) if (!ROLES[k]) delete counts[k];
+  const trimOne = () => {
+    for (const r of MANUAL_TRIM_ORDER) {
+      if (r === 'werewolf' && (counts.werewolf || 0) <= 1) continue; // Werewolf jangan sampai 0
+      if ((counts[r] || 0) > 0) { counts[r]--; return true; }
+    }
+    return false;
+  };
+  while (manualSpecialsSum(counts) > n) { if (!trimOne()) break; }
+  while (n - manualSpecialsSum(counts) < 2) { if (!trimOne()) break; }
+  counts.villager = Math.max(0, n - manualSpecialsSum(counts));
+  if ((counts.werewolf || 0) < 1) { counts.werewolf = 1; counts.villager = Math.max(0, n - manualSpecialsSum(counts)); }
+}
+// Isi hitungan manual dari preset, lalu samakan totalnya dengan jumlah pemain.
+function applyPresetToManual(preset, n) {
+  settings.roleCounts = presetCounts(preset === 'custom' ? 'klasik' : preset, n);
+  normalizeManualCounts(n);
 }
 // Dipanggil setelah user mengubah +/- manual: kalau hitungan manual sudah
 // tidak cocok dengan preset yang sedang dipilih, preset otomatis jadi Custom.
@@ -159,6 +192,9 @@ function showLocalLobby(mode, code, isHost) {
   $('host-controls').classList.toggle('hidden', isHost === false);
   $('btn-start').textContent = mode === 'demo' ? '▶️ Mulai Demo' : '▶️ Mulai Game';
   renderLobbyPlayers([{ name: myName, isHost: !!isHost, connected: true }]);
+  // Kalau manual sudah aktif dari lobby sebelumnya, samakan dulu totalnya
+  // dengan jumlah pemain lobby ini (Warga mengisi sisa).
+  if (settings.manual) normalizeManualCounts(mode === 'demo' ? demoPlayerCount : expectedPlayers);
   renderTimers(); renderRoleManual(); updateLobbyMeta();
   $('lobby-note').textContent = mode === 'demo' ? 'Kamu Room Master demo. Atur peran & timer, lalu mulai.' : isHost === false ? 'Menunggu host memulai…' : mode === 'multi-offline' ? 'Server belum aktif — atur setting dulu, atau main Mode Demo.' : 'Menghubungkan ke server…';
 }
@@ -171,19 +207,28 @@ function renderLobbyPlayers(players) {
 function updateLobbyMeta() {
   const n = lobbyPlayerCount();
   const counts = effectiveRoleCounts();
-  const explicit = Object.values(counts).reduce((a, b) => a + (b || 0), 0);
+  const total = manualTotal(counts);
+  const specials = manualSpecialsSum(counts);
+  const villagers = counts.villager || 0;
+  // Di luar mode manual, Warga mengisi sisa (tidak ada di roleCounts).
+  const filler = settings.manual ? 0 : Math.max(0, n - total);
   const wolves = (counts.werewolf || 0) + (counts.alpha || 0) + (counts.lone || 0) + (counts.minion || 0);
-  const v = $('lobby-validation'); const est = $('lobby-estimate');
+  const v = $('lobby-validation'); const est = $('lobby-estimate'); const tot = $('role-total');
   let msg = '', bad = false;
   if (settings.manual) {
-    if (explicit > n) { msg = `⚠️ Total peran manual (${explicit}) melebihi ${n} pemain. Kurangi peran.`; bad = true; }
+    if (total !== n) { msg = `⛔ Total peran (${total}) belum sama dengan jumlah pemain (${n}).`; bad = true; }
     else if (!(counts.werewolf > 0)) { msg = '⚠️ Minimal 1 Werewolf. Tambah Werewolf dulu.'; bad = true; }
-    else msg = `Total peran: ${explicit} eksplisit + ${n - explicit} Warga pengisi = ${n} pemain.`;
+    else if (villagers < 2) { msg = `⚠️ Minimal 2 Warga (sekarang ${villagers}). Kurangi 1 peran khusus (tombol −) untuk menambah Warga.`; bad = true; }
+    else msg = `✅ Total peran: ${total} / ${n} pemain — siap main.`;
+  } else if (total > n) {
+    // Sisa hitungan Custom lama (manual pernah aktif lalu dimatikan).
+    msg = `⛔ Total peran (${total}) melebihi jumlah pemain (${n}). Pilih preset lain atau aktifkan manual.`; bad = true;
   } else {
-    msg = `Preset ${settings.preset}: ${explicit} peran khusus + ${Math.max(0, n - explicit)} Warga = ${n} pemain.`;
+    msg = `Preset ${settings.preset}: ${specials} peran khusus + ${villagers + filler} Warga = ${n} pemain.`;
   }
   if (!bad && wolves > Math.ceil(n / 3)) { msg += ' Hati-hati: tim Werewolf terlalu besar.'; bad = true; }
   if (v) { v.textContent = msg; v.classList.toggle('bad', bad); }
+  if (tot) { tot.textContent = settings.manual ? `Total peran: ${total} / ${n}` : ''; tot.classList.toggle('hidden', !settings.manual); tot.classList.toggle('bad', bad); }
   const t = settings.timers;
   let round = t.discussion + t.voting;
   if ((counts.werewolf || 0) > 0 || counts.alpha || counts.lone) round += t.werewolf;
@@ -196,7 +241,7 @@ function updateLobbyMeta() {
   if (startBtn) {
     if (lobbyMode === 'multi-offline') startBtn.disabled = true;
     else if (lobbyMode === 'demo') startBtn.disabled = bad;
-    else if (lobbyMode === 'multi') startBtn.disabled = !(state && state.players && state.players.length >= 6);
+    else if (lobbyMode === 'multi') startBtn.disabled = bad || !(state && state.players && state.players.length >= 6);
   }
 }
 $('btn-create').onclick = () => {
@@ -233,6 +278,7 @@ function renderTimers() {
     if (ws) send({ type: 'update_settings', settings });
   });
 }
+let manualHint = '';
 function renderRoleManual() {
   const box = $('role-manual');
   box.classList.toggle('hidden', !settings.manual);
@@ -240,10 +286,24 @@ function renderRoleManual() {
   box.innerHTML = Object.keys(ROLES).map(r => {
     const c = settings.roleCounts[r] || 0;
     return `<div class="timer-row"><span>${ROLES[r]}</span><span><button data-role="${r}" data-d="-1">−</button> <b>${c}</b> <button data-role="${r}" data-d="1">+</button></span></div>`;
-  }).join('') + '<p class="hint">Warga mengisi sisa. Minimal 1 Werewolf.</p>';
+  }).join('') + '<p class="hint">Warga mengisi sisa otomatis — total peran selalu sama dengan jumlah pemain. Minimal 1 Werewolf &amp; 2 Warga.</p>' + (manualHint ? `<p class="hint bad">${manualHint}</p>` : '');
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
-    const r = b.dataset.role;
-    settings.roleCounts[r] = Math.max(0, (settings.roleCounts[r] || 0) + Number(b.dataset.d));
+    const r = b.dataset.role, d = Number(b.dataset.d);
+    const n = lobbyPlayerCount();
+    const counts = settings.roleCounts;
+    manualHint = '';
+    if (r === 'villager') {
+      // Warga adalah pengisi sisa: mengubahnya langsung akan merusak total.
+      manualHint = `Warga mengisi sisa agar total tetap ${n} — tekan + pada peran khusus untuk mengurangi Warga, atau − pada peran khusus untuk menambah Warga.`;
+    } else if (d > 0) {
+      if ((counts[r] || 0) >= (CLIENT_ROLE_MAX[r] || 1)) manualHint = `${ROLES[r]} sudah maksimal (${CLIENT_ROLE_MAX[r]}).`;
+      else if (manualTotal(counts) < n) counts[r] = (counts[r] || 0) + 1; // total masih kurang: tambah bebas
+      else if ((counts.villager || 0) > 0) { counts[r] = (counts[r] || 0) + 1; counts.villager = (counts.villager || 0) - 1; } // Warga berkurang 1, total tetap n
+      else manualHint = 'Sudah tidak ada Warga lagi untuk diganti — kurangi peran khusus dulu.';
+    } else {
+      if ((counts[r] || 0) <= 0) manualHint = `${ROLES[r]} sudah 0.`;
+      else { counts[r]--; counts.villager = (counts.villager || 0) + 1; } // Warga bertambah 1, total tetap n
+    }
     syncPresetFromManual();
     renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
   });
@@ -257,19 +317,22 @@ $('preset').onchange = e => {
     if (!settings.manual) {
       settings.manual = true;
       const mb = $('manual'); if (mb) mb.checked = true;
-      if (!Object.keys(settings.roleCounts).length) settings.roleCounts = presetCounts(prev === 'custom' ? 'klasik' : prev, lobbyPlayerCount());
+      if (!Object.keys(settings.roleCounts).length) applyPresetToManual(prev === 'custom' ? 'klasik' : prev, lobbyPlayerCount());
+      else normalizeManualCounts(lobbyPlayerCount());
     }
   } else {
     settings.preset = val;
-    // Preset berubah saat manual aktif: hitungan manual ikut preset baru.
-    if (settings.manual) settings.roleCounts = presetCounts(val, lobbyPlayerCount());
+    // Preset berubah saat manual aktif: hitungan manual ikut preset baru,
+    // totalnya langsung disamakan dengan jumlah pemain (Warga mengisi sisa).
+    if (settings.manual) applyPresetToManual(val, lobbyPlayerCount());
   }
   renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
 };
 $('manual').onchange = e => {
   settings.manual = e.target.checked;
-  // Saat manual dicentang, hitungan manual mengikuti preset yang sedang dipilih.
-  if (settings.manual) settings.roleCounts = presetCounts(settings.preset === 'custom' ? 'klasik' : settings.preset, lobbyPlayerCount());
+  // Saat manual dicentang, hitungan manual mengikuti preset yang sedang dipilih,
+  // totalnya langsung = jumlah pemain (Warga mengisi sisa).
+  if (settings.manual) applyPresetToManual(settings.preset, lobbyPlayerCount());
   renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
 };
 $('timer-preset').onchange = e => {
@@ -287,6 +350,10 @@ $('lobby-count').onchange = e => {
     if (inp) inp.classList.add('hidden');
   }
   demoPlayerCount = getPlannedPlayerCount(); expectedPlayers = demoPlayerCount;
+  // Jumlah pemain berubah: hitungan manual ikut disesuaikan agar totalnya
+  // tetap = jumlah pemain baru (Warga membesar / mengecil mengisi sisa).
+  if (settings.manual) normalizeManualCounts(demoPlayerCount);
+  renderRoleManual();
   renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
 };
 const customCountInput = $('lobby-count-custom');
@@ -294,6 +361,8 @@ if (customCountInput) customCountInput.onchange = () => {
   const v = Math.min(20, Math.max(6, Number(customCountInput.value) || 12));
   customCountInput.value = String(v);
   demoPlayerCount = v; expectedPlayers = v;
+  if (settings.manual) normalizeManualCounts(v);
+  renderRoleManual();
   renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
 };
 $('btn-start').onclick = () => {
