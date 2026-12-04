@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 const PORT = Number(process.env.PORT || 8080);
 const ROOM_TTL_MIN = Number(process.env.ROOM_TTL_MIN || 30);
 const MAX_ROOMS = Number(process.env.MAX_ROOMS || 200);
-const MAX_PLAYERS = Number(process.env.MAX_PLAYERS_PER_ROOM || 12);
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS_PER_ROOM || 20);
 const CODE_LEN = 4;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1, L
 
@@ -18,8 +18,8 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1, L
 // team: 'wolf' | 'village' | 'solo' | 'lovers'
 // night: urutan aksi malam. null = tidak ada aksi malam.
 const ROLES = {
-  werewolf:     { name: 'Werewolf',        team: 'wolf',    night: 'werewolf', max: 12, desc: 'Tiap malam pilih 1 korban bersama pack.' },
-  villager:     { name: 'Warga',           team: 'village', night: null,       max: 12, desc: 'Tanpa kekuatan. Menang lewat diskusi dan voting.' },
+  werewolf:     { name: 'Werewolf',        team: 'wolf',    night: 'werewolf', max: 6,  desc: 'Tiap malam pilih 1 korban bersama pack.' },
+  villager:     { name: 'Warga',           team: 'village', night: null,       max: 20, desc: 'Tanpa kekuatan. Menang lewat diskusi dan voting.' },
   seer:         { name: 'Peramal',         team: 'village', night: 'seer',     max: 1,  desc: 'Tiap malam cek 1 pemain: Werewolf atau bukan. Lycan terlihat seperti Werewolf.' },
   doctor:       { name: 'Dokter',          team: 'village', night: 'doctor',   max: 1,  desc: 'Tiap malam lindungi 1 pemain dari serangan Werewolf.' },
   witch:        { name: 'Witch',           team: 'village', night: 'witch',    max: 1,  desc: 'Punya 1 ramuan penyembuh dan 1 racun, masing-masing sekali pakai.' },
@@ -50,11 +50,36 @@ const EVENTS = {
 };
 const EVENT_KEYS = Object.keys(EVENTS);
 
-const PRESETS = {
-  klasik:  { werewolf: 2, seer: 1, doctor: 1 },
-  lengkap: { werewolf: 2, seer: 1, doctor: 1, witch: 1, hunter: 1, mayor: 1, cupid: 1 },
-  chaos:   { werewolf: 2, seer: 1, doctor: 1, witch: 1, hunter: 1, cupid: 1, tanner: 1, minion: 1, lycan: 1, alpha: 1 },
-};
+function wolfCountFor(n) { return n >= 18 ? 4 : n >= 13 ? 3 : 2; }
+// Distribusi preset yang diskalakan ke jumlah pemain (6–20).
+// Harus sama dengan presetCounts() di client/game.js.
+function presetCounts(preset, n) {
+  n = Math.min(20, Math.max(6, Number(n) || 8));
+  if (preset === 'lengkap') {
+    const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+    if (n >= 7) c.witch = 1;
+    if (n >= 8) c.hunter = 1;
+    if (n >= 9) c.cupid = 1;
+    if (n >= 10) c.mayor = 1;
+    if (n >= 12) c.apprentice = 1;
+    if (n >= 14) c.mason = 2;
+    return c;
+  }
+  if (preset === 'chaos') {
+    const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+    if (n >= 7) c.witch = 1;
+    if (n >= 8) c.tanner = 1;
+    if (n >= 9) c.hunter = 1;
+    if (n >= 10) c.cupid = 1;
+    if (n >= 11) c.minion = 1;
+    if (n >= 12) c.lycan = 1;
+    if (n >= 14) c.alpha = 1;
+    if (n >= 16) c.lone = 1;
+    if (n >= 18) c.mayor = 1;
+    return c;
+  }
+  return { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+}
 const DEFAULT_TIMERS = { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 };
 const TIMER_MIN = 5, TIMER_MAX = 60; // voting & aksi malam: 5 detik - 1 menit
 const DISCUSS_MIN = 60, DISCUSS_MAX = 180;
@@ -125,10 +150,11 @@ function sanitizeSettings(s) {
     voting: clamp(t.voting, TIMER_MIN, TIMER_MAX),
     discussion: clamp(t.discussion, DISCUSS_MIN, DISCUSS_MAX),
   };
-  // roleCounts manual dari host; kalau kosong, pakai preset klasik + auto.
+  // roleCounts manual dari host; kalau kosong, pakai preset + auto.
   const roleCounts = {};
   if (s.roleCounts) for (const [k, v] of Object.entries(s.roleCounts)) if (ROLES[k]) roleCounts[k] = clamp(v, 0, ROLES[k].max);
-  return { timers, roleCounts, preset: s.preset || 'klasik', manual: !!s.manual };
+  const preset = ['klasik', 'lengkap', 'chaos', 'custom'].includes(s.preset) ? s.preset : 'klasik';
+  return { timers, roleCounts, preset, manual: !!s.manual };
 }
 function addPlayer(room, ws, name, isHost) {
   const p = { id: uid(), name: String(name || 'Pemain').slice(0, 20), ws, isHost: !!isHost, alive: true, role: null, loverId: null, potions: null, voted: false, protectedBy: null, alphaUsed: false };
@@ -138,9 +164,12 @@ function addPlayer(room, ws, name, isHost) {
 }
 function buildRoleList(room) {
   const n = room.players.size;
-  const counts = { ...(PRESETS[room.settings.preset] || PRESETS.klasik), ...room.settings.roleCounts };
   if (room.settings.manual) {
-    // Manual: host yang atur. Warga mengisi sisa.
+    // Manual: host yang atur (preset hanya jadi titik awal di client).
+    // Warga mengisi sisa.
+    const counts = Object.keys(room.settings.roleCounts).length
+      ? room.settings.roleCounts
+      : presetCounts(room.settings.preset === 'custom' ? 'klasik' : room.settings.preset, n);
     let list = [];
     for (const [role, c] of Object.entries(counts)) for (let i = 0; i < c; i++) list.push(role);
     if (!list.includes('werewolf')) list.push('werewolf');
@@ -148,16 +177,10 @@ function buildRoleList(room) {
     if (list.length > n) list = list.slice(0, n); // kelebihan dipotong dari akhir (bukan Werewolf)
     return shuffle(list);
   }
-  // Otomatis: seimbang menurut jumlah pemain.
-  const wolves = n >= 10 ? 3 : 2;
-  const list = Array(wolves).fill('werewolf');
-  list.push('seer', 'doctor');
-  if (n >= 7) list.push('witch');
-  if (n >= 8) list.push('hunter');
-  if (n >= 9) list.push('cupid');
-  if (n >= 10) list.push('mayor');
-  if (n >= 11) list.push('minion');
-  if (n >= 12) list.push('tanner');
+  // Preset: distribusi diskalakan ke jumlah pemain (6–20).
+  const counts = presetCounts(room.settings.preset === 'custom' ? 'klasik' : room.settings.preset, n);
+  let list = [];
+  for (const [role, c] of Object.entries(counts)) for (let i = 0; i < c; i++) list.push(role);
   while (list.length < n) list.push('villager');
   return shuffle(list.slice(0, n));
 }

@@ -55,24 +55,93 @@ let demoPlayerCount = 8;
 let expectedPlayers = 8; // rencana jumlah pemain multiplayer — validasi peran memakai angka ini, bukan jumlah yang sudah join
 let lobbyCode = '';
 function makeLobbyCode() { const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)]; return c; }
-const PRESET_COUNTS = {
-  klasik: { werewolf: 2, seer: 1, doctor: 1 },
-  lengkap: { werewolf: 2, seer: 1, doctor: 1, witch: 1, hunter: 1, mayor: 1, cupid: 1 },
-  chaos: { werewolf: 2, seer: 1, doctor: 1, witch: 1, hunter: 1, cupid: 1, tanner: 1, minion: 1, lycan: 1, alpha: 1 },
-};
+function wolfCountFor(n) { return n >= 18 ? 4 : n >= 13 ? 3 : 2; }
+// Distribusi preset yang diskalakan ke jumlah pemain (6–20).
+// Klasik: hanya Werewolf + Peramal + Dokter, sisanya Warga.
+// Lengkap: peran desa ditambah bertahap seiring pemain bertambah.
+// Chaos: peran solo / tim Werewolf ditambah bertahap; selalu sisakan >=2 Warga.
+function presetCounts(preset, n) {
+  n = Math.min(20, Math.max(6, Number(n) || 8));
+  if (preset === 'lengkap') {
+    const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+    if (n >= 7) c.witch = 1;
+    if (n >= 8) c.hunter = 1;
+    if (n >= 9) c.cupid = 1;
+    if (n >= 10) c.mayor = 1;
+    if (n >= 12) c.apprentice = 1;
+    if (n >= 14) c.mason = 2;
+    return c;
+  }
+  if (preset === 'chaos') {
+    const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+    if (n >= 7) c.witch = 1;
+    if (n >= 8) c.tanner = 1;
+    if (n >= 9) c.hunter = 1;
+    if (n >= 10) c.cupid = 1;
+    if (n >= 11) c.minion = 1;
+    if (n >= 12) c.lycan = 1;
+    if (n >= 14) c.alpha = 1;
+    if (n >= 16) c.lone = 1;
+    if (n >= 18) c.mayor = 1;
+    return c;
+  }
+  return { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+}
+function countsMatchPreset(counts, preset, n) {
+  const want = presetCounts(preset, n);
+  const keys = new Set([...Object.keys(counts), ...Object.keys(want)]);
+  for (const k of keys) if ((counts[k] || 0) !== (want[k] || 0)) return false;
+  return true;
+}
+// Dipanggil setelah user mengubah +/- manual: kalau hitungan manual sudah
+// tidak cocok dengan preset yang sedang dipilih, preset otomatis jadi Custom.
+// Tidak pernah mengembalikan Custom ke preset lain secara otomatis.
+function syncPresetFromManual() {
+  if (!settings.manual || settings.preset === 'custom') return;
+  const n = lobbyPlayerCount();
+  if (countsMatchPreset(settings.roleCounts, settings.preset, n)) return;
+  settings.preset = 'custom';
+  const sel = $('preset');
+  if (sel) sel.value = 'custom';
+}
 const TIMER_PRESETS = {
   kilat: { werewolf: 10, seer: 10, doctor: 10, witch: 10, voting: 15, discussion: 60 },
   normal: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 },
   santai: { werewolf: 45, seer: 30, doctor: 30, witch: 30, voting: 60, discussion: 180 },
 };
 function effectiveRoleCounts() {
+  const n = lobbyPlayerCount();
   if (settings.manual) return { ...settings.roleCounts };
-  return { ...(PRESET_COUNTS[settings.preset] || PRESET_COUNTS.klasik) };
+  if (settings.preset === 'custom') return Object.keys(settings.roleCounts).length ? { ...settings.roleCounts } : presetCounts('klasik', n);
+  return presetCounts(settings.preset, n);
+}
+let isCustomCount = false;
+function getPlannedPlayerCount() {
+  const sel = $('lobby-count');
+  if (!sel) return lobbyMode === 'demo' ? demoPlayerCount : expectedPlayers;
+  if (sel.value === 'custom') {
+    const inp = $('lobby-count-custom');
+    const v = Number(inp ? inp.value : 0);
+    return v >= 6 && v <= 20 ? v : (lobbyMode === 'demo' ? demoPlayerCount : expectedPlayers);
+  }
+  const v = Number(sel.value);
+  return v >= 6 && v <= 20 ? v : 8;
+}
+function setLobbyCountUI(n) {
+  const sel = $('lobby-count'); if (!sel) return;
+  const inp = $('lobby-count-custom');
+  if (isCustomCount) {
+    sel.value = 'custom';
+    if (inp) { inp.classList.remove('hidden'); inp.value = String(n); }
+  } else {
+    sel.value = String(n);
+    if (inp) inp.classList.add('hidden');
+  }
 }
 function lobbyPlayerCount() {
   if (lobbyMode === 'demo') return demoPlayerCount;
   const actual = state && state.players ? state.players.length : 0;
-  return Math.max(expectedPlayers, actual, 1);
+  return Math.max(getPlannedPlayerCount(), actual, 1);
 }
 // Tampilkan lobby lokal — selalu dipanggil dulu sebelum game dimulai,
 // baik multiplayer (server ada / tidak ada) maupun Mode Demo.
@@ -84,7 +153,9 @@ function showLocalLobby(mode, code, isHost) {
   $('room-code').textContent = lobbyCode;
   $('lobby-mode').textContent = mode === 'demo' ? 'Lobby — Mode Demo (lawan bot)' : mode === 'multi-offline' ? 'Lobby — Multiplayer (server belum aktif)' : 'Lobby — Multiplayer';
   $('lobby-warning').classList.toggle('hidden', mode !== 'multi-offline');
-  $('lobby-count').value = String(mode === 'demo' ? demoPlayerCount : expectedPlayers);
+  setLobbyCountUI(mode === 'demo' ? demoPlayerCount : expectedPlayers);
+  const presetSel = $('preset'); if (presetSel) presetSel.value = settings.preset;
+  const manualBox = $('manual'); if (manualBox) manualBox.checked = !!settings.manual;
   $('host-controls').classList.toggle('hidden', isHost === false);
   $('btn-start').textContent = mode === 'demo' ? '▶️ Mulai Demo' : '▶️ Mulai Game';
   renderLobbyPlayers([{ name: myName, isHost: !!isHost, connected: true }]);
@@ -173,13 +244,32 @@ function renderRoleManual() {
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     const r = b.dataset.role;
     settings.roleCounts[r] = Math.max(0, (settings.roleCounts[r] || 0) + Number(b.dataset.d));
+    syncPresetFromManual();
     renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
   });
 }
-$('preset').onchange = e => { settings.preset = e.target.value; renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings }); };
+$('preset').onchange = e => {
+  const prev = settings.preset;
+  const val = e.target.value;
+  if (val === 'custom') {
+    // User memilih Custom langsung: aktifkan mode manual dari hitungan preset sebelumnya.
+    settings.preset = 'custom';
+    if (!settings.manual) {
+      settings.manual = true;
+      const mb = $('manual'); if (mb) mb.checked = true;
+      if (!Object.keys(settings.roleCounts).length) settings.roleCounts = presetCounts(prev === 'custom' ? 'klasik' : prev, lobbyPlayerCount());
+    }
+  } else {
+    settings.preset = val;
+    // Preset berubah saat manual aktif: hitungan manual ikut preset baru.
+    if (settings.manual) settings.roleCounts = presetCounts(val, lobbyPlayerCount());
+  }
+  renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
+};
 $('manual').onchange = e => {
   settings.manual = e.target.checked;
-  if (settings.manual && !Object.keys(settings.roleCounts).length) settings.roleCounts = { ...(PRESET_COUNTS[settings.preset] || PRESET_COUNTS.klasik) };
+  // Saat manual dicentang, hitungan manual mengikuti preset yang sedang dipilih.
+  if (settings.manual) settings.roleCounts = presetCounts(settings.preset === 'custom' ? 'klasik' : settings.preset, lobbyPlayerCount());
   renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
 };
 $('timer-preset').onchange = e => {
@@ -187,7 +277,25 @@ $('timer-preset').onchange = e => {
   settings.timers = { ...p }; renderTimers(); updateLobbyMeta();
   if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
 };
-$('lobby-count').onchange = e => { demoPlayerCount = Number(e.target.value) || 8; expectedPlayers = demoPlayerCount; renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings }); };
+$('lobby-count').onchange = e => {
+  const inp = $('lobby-count-custom');
+  if (e.target.value === 'custom') {
+    isCustomCount = true;
+    if (inp) { inp.classList.remove('hidden'); if (!inp.value) inp.value = String(expectedPlayers || demoPlayerCount || 12); inp.focus(); }
+  } else {
+    isCustomCount = false;
+    if (inp) inp.classList.add('hidden');
+  }
+  demoPlayerCount = getPlannedPlayerCount(); expectedPlayers = demoPlayerCount;
+  renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
+};
+const customCountInput = $('lobby-count-custom');
+if (customCountInput) customCountInput.onchange = () => {
+  const v = Math.min(20, Math.max(6, Number(customCountInput.value) || 12));
+  customCountInput.value = String(v);
+  demoPlayerCount = v; expectedPlayers = v;
+  renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
+};
 $('btn-start').onclick = () => {
   if (lobbyMode === 'demo') { startDemo(); return; }
   if (lobbyMode === 'multi-offline') return; // tidak ada server — tombol sudah nonaktif
@@ -312,7 +420,7 @@ $('btn-again').onclick = () => { if (demo) { showLocalLobby('demo', null, true);
 // DEMO BERHENTI DAN MENUNGGU USER. Tidak ada lagi setTimeout yang
 // memajukan fase sendiri: reveal, event, aksi malam, diskusi, dan voting
 // semuanya menunggu klik user. Bot hanya jalan di gilirannya sendiri.
-const BOT_NAMES = ['Raka', 'Sari', 'Budi', 'Maya', 'Dimas', 'Lina', 'Joko', 'Putri', 'Andi', 'Nina', 'Fajar'];
+const BOT_NAMES = ['Raka', 'Sari', 'Budi', 'Maya', 'Dimas', 'Lina', 'Joko', 'Putri', 'Andi', 'Nina', 'Fajar', 'Rudi', 'Sinta', 'Bambang', 'Dewi', 'Agus', 'Tono', 'Rina', 'Eko', 'Wulan', 'Yoga'];
 const DEMO_WOLF_ROLES = ['werewolf', 'alpha', 'lone'];
 const DEMO_NIGHT_ORDER = ['cupid', 'werewolf', 'alpha', 'witch', 'seer', 'doctor'];
 function buildDemoRoles(total) {

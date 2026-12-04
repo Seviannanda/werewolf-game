@@ -41,7 +41,10 @@ werewolf-game/
   (lihat `server/server.js`).
 - **Setting peran manual** di lobby: host atur jumlah tiap peran
   dengan +/−, atau pakai preset Klasik / Lengkap / Chaos.
-  Warga mengisi sisa. Validasi: total harus pas, minimal 1 Werewolf.
+  Centang manual mengikuti preset yang dipilih; kalau kamu ubah
+  +/−, preset otomatis jadi Custom. Jumlah pemain 6–20
+  (atau Custom untuk ketik sendiri). Warga mengisi sisa.
+  Validasi: total harus pas, minimal 1 Werewolf.
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   Werewolf, Peramal, Dokter, Witch, Voting. Diskusi terpisah
   1–3 menit. Preset: Kilat / Normal / Santai.
@@ -58,7 +61,7 @@ werewolf-game/
   pemain hidup tertua yang masih terhubung. Pemain putus bisa
   reconnect dengan nama + kode yang sama, peran dipertahankan.
   Room kosong dihapus setelah `ROOM_TTL_MIN` (default 30 menit).
-- **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–12), peran, dan timer, baru klik Mulai Demo.
+- **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–20), peran, dan timer, baru klik Mulai Demo.
 
 ## Deploy — langkah 0 sampai 6
 
@@ -75,7 +78,7 @@ werewolf-game/
    - `PORT` — diisi otomatis Railway, jangan diisi manual.
    - `ROOM_TTL_MIN=30`
    - `MAX_ROOMS=200`
-   - `MAX_PLAYERS_PER_ROOM=12`
+   - `MAX_PLAYERS_PER_ROOM=20`
 4. Deploy. Catat domain-nya, contoh:
    `https://werewolf-server-abc123.up.railway.app`
 5. Cek health: buka `https://<domain-railway>/health`

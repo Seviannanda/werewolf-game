@@ -49,7 +49,7 @@
     <p id="lobby-count-line" class="hint"></p>
     <div id="host-controls">
       <h3>⚙️ Pengaturan Room Master</h3>
-      <label>Jumlah pemain (rencana)
+      <label>Jumlah pemain (rencana) — pilih 6–20, atau Custom untuk ketik sendiri
         <select id="lobby-count">
           <option value="6">6 pemain</option>
           <option value="7">7 pemain</option>
@@ -58,16 +58,28 @@
           <option value="10">10 pemain</option>
           <option value="11">11 pemain</option>
           <option value="12">12 pemain</option>
+          <option value="13">13 pemain</option>
+          <option value="14">14 pemain</option>
+          <option value="15">15 pemain</option>
+          <option value="16">16 pemain</option>
+          <option value="17">17 pemain</option>
+          <option value="18">18 pemain</option>
+          <option value="19">19 pemain</option>
+          <option value="20">20 pemain</option>
+          <option value="custom">Custom…</option>
         </select>
+        <input id="lobby-count-custom" class="hidden" type="number" min="6" max="20" value="12" placeholder="Ketik jumlah pemain (6–20)" aria-label="Jumlah pemain custom">
       </label>
       <label>Preset peran
         <select id="preset">
           <option value="klasik">Klasik</option>
           <option value="lengkap">Lengkap</option>
           <option value="chaos">Chaos</option>
+          <option value="custom">Custom</option>
         </select>
       </label>
       <label><input type="checkbox" id="manual"> Setting peran manual</label>
+      <p class="hint">Centang manual: hitungan di bawah mengikuti preset yang dipilih. Kalau kamu ubah +/−, preset otomatis jadi Custom.</p>
       <div id="role-manual" class="hidden"></div>
       <h4>⏱️ Timer (5 detik – 1 menit, diskusi 1–3 menit)</h4>
       <label>Preset timer
@@ -131,7 +143,7 @@
         <li><b>🌙 Malam Sunyi</b> — Werewolf istirahat, tidak ada serangan.</li>
       </ul>
       <h3>⏱️ Timer &amp; pengaturan</h3>
-      <p>Room Master mengatur timer per fase: Werewolf 30 detik, Peramal 20, Dokter 20, Witch 20, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Preset peran: Klasik, Lengkap, Chaos, atau setting peran manual.</p>
+      <p>Room Master mengatur timer per fase: Werewolf 30 detik, Peramal 20, Dokter 20, Witch 20, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Jumlah pemain 6–20 (atau Custom). Preset peran: Klasik, Lengkap, Chaos — centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−.</p>
       <h3>🛡️ Anti-bot &amp; ringan</h3>
       <p>Kode room + batas percobaan join + rate limit, semua di server. Tanpa CAPTCHA gambar, tanpa video call, tanpa aset berat — makanya hemat kuota.</p>
       <h3>🌐 Multiplayer</h3>
