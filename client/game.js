@@ -39,6 +39,17 @@ function connect() {
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
 $('ws-hint').textContent = window.WS_URL ? 'Server terhubung: ' + window.WS_URL : 'Mode multiplayer belum aktif (WS_URL kosong). Isi config.js setelah deploy Railway, atau main Mode Demo dulu.';
+
+// ---- Tombol bantuan (?) — semua info game ada di modal ----
+const helpModal = $('help-modal');
+function openHelp() { if (!helpModal) return; helpModal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
+function closeHelp() { if (!helpModal) return; helpModal.classList.add('hidden'); document.body.style.overflow = ''; }
+const helpBtn = $('btn-help');
+if (helpBtn) helpBtn.onclick = openHelp;
+const helpClose = $('btn-help-close');
+if (helpClose) helpClose.onclick = closeHelp;
+if (helpModal) helpModal.addEventListener('click', e => { if (e.target === helpModal) closeHelp(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && helpModal && !helpModal.classList.contains('hidden')) closeHelp(); });
 $('btn-create').onclick = () => {
   myName = $('name').value.trim(); if (!myName) return err('Isi namamu dulu.');
   ws = connect(); if (!ws) return;

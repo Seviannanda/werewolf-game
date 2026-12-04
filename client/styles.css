@@ -39,7 +39,7 @@ body{
   opacity:.75;
 }
 .sky .moon{
-  position:absolute; top:22px; right:26px; width:58px; height:58px; border-radius:50%;
+  position:absolute; top:22px; left:26px; width:58px; height:58px; border-radius:50%;
   background:radial-gradient(circle at 36% 34%, #fffbeb 0%, #fde68a 42%, #f59e0b 100%);
   box-shadow:0 0 34px 10px rgba(251,191,36,.35), 0 0 90px 30px rgba(251,191,36,.12);
 }
@@ -219,10 +219,60 @@ footer code{color:#c4b5fd}
 @media (max-width:420px){
   header h1{font-size:32px}
   .logo{width:66px; height:66px; font-size:34px}
-  .sky .moon{width:44px; height:44px; top:16px; right:16px}
+  .sky .moon{width:44px; height:44px; top:16px; left:16px}
   main{padding:10px 10px 4px}
   .card{padding:16px}
   #room-code{font-size:26px; letter-spacing:3px}
   #night-targets,#vote-targets{grid-template-columns:1fr 1fr}
   button{font-size:15px}
+}
+
+/* Tombol bantuan (?) — selalu terlihat di kanan atas */
+.help-btn{
+  position:fixed; top:14px; right:14px; z-index:60;
+  width:48px; height:48px; min-height:48px; padding:0;
+  border-radius:50%; font-size:26px; font-weight:800; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg,#a855f7,#7c3aed);
+  border:2px solid rgba(255,255,255,.4);
+  box-shadow:0 8px 20px rgba(0,0,0,.5), 0 0 0 4px rgba(139,92,246,.18);
+}
+/* Modal bantuan — overlay gelap, kartu bisa di-scroll */
+.modal{
+  position:fixed; inset:0; z-index:70;
+  display:flex; align-items:flex-start; justify-content:center;
+  padding:76px 14px 20px; overflow-y:auto;
+  background:rgba(5,3,12,.72);
+}
+.modal-card{
+  position:relative; width:100%; max-width:560px;
+  max-height:calc(100vh - 100px); overflow-y:auto;
+  background:linear-gradient(180deg,#2a1f4d,#201838);
+  border:1px solid var(--line); border-radius:20px;
+  padding:20px; box-shadow:var(--shadow);
+}
+.modal-card h2{margin:0 0 6px; font-size:22px}
+.modal-card h3{margin:20px 0 8px; font-size:16px}
+.modal-card p{color:var(--muted)}
+.modal-card code{color:#c4b5fd}
+.modal-close{
+  position:absolute; top:12px; right:12px;
+  width:44px; height:44px; min-height:44px; padding:0;
+  border-radius:50%; font-size:24px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.1); border:1px solid var(--line); box-shadow:none;
+}
+.info-list{margin:8px 0; padding:0; list-style:none}
+.info-list li{
+  display:block; padding:9px 11px; margin-bottom:7px;
+  background:rgba(255,255,255,.045); border:1px solid var(--line-soft);
+  border-radius:12px; font-size:14.5px;
+}
+.info-list li b{color:#fff}
+.modal-card .steps{margin:10px 0 4px}
+.modal-card .role-chips{margin:6px 0 2px}
+@media (max-width:420px){
+  .help-btn{top:12px; right:12px}
+  .modal{padding:66px 10px 16px}
+  .modal-card{padding:16px}
 }
