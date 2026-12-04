@@ -37,14 +37,29 @@
     <p class="hint" id="ws-hint"></p>
   </section>
 
-  <!-- LOBBY -->
+  <!-- LOBBY — selalu tampil dulu sebelum game dimulai, untuk multiplayer
+       maupun Mode Demo. Host atur peran + timer di sini, baru klik Mulai. -->
   <section id="view-lobby" class="card hidden">
     <h2>🏠 Lobby</h2>
+    <p id="lobby-mode" class="hint">Lobby</p>
+    <div id="lobby-warning" class="warn hidden">⚠️ Server belum aktif — Mode Multiplayer belum bisa dipakai. Isi <code>window.WS_URL</code> di <code>config.js</code> dengan alamat <code>wss://</code> Railway kamu. Kamu tetap bisa atur setting di bawah ini, atau main Mode Demo.</div>
     <p>Bagikan kode ini ke temanmu — mereka tinggal masukin kode itu.</p>
     <div class="code-box"><span id="room-code"></span><button id="btn-copy" class="ghost small">📋 Salin kode</button></div>
     <ul id="player-list"></ul>
+    <p id="lobby-count-line" class="hint"></p>
     <div id="host-controls">
       <h3>⚙️ Pengaturan Room Master</h3>
+      <label>Jumlah pemain (rencana)
+        <select id="lobby-count">
+          <option value="6">6 pemain</option>
+          <option value="7">7 pemain</option>
+          <option value="8" selected>8 pemain</option>
+          <option value="9">9 pemain</option>
+          <option value="10">10 pemain</option>
+          <option value="11">11 pemain</option>
+          <option value="12">12 pemain</option>
+        </select>
+      </label>
       <label>Preset peran
         <select id="preset">
           <option value="klasik">Klasik</option>
@@ -55,7 +70,16 @@
       <label><input type="checkbox" id="manual"> Setting peran manual</label>
       <div id="role-manual" class="hidden"></div>
       <h4>⏱️ Timer (5 detik – 1 menit, diskusi 1–3 menit)</h4>
+      <label>Preset timer
+        <select id="timer-preset">
+          <option value="kilat">Kilat (serba cepat)</option>
+          <option value="normal" selected>Normal</option>
+          <option value="santai">Santai (lebih lama)</option>
+        </select>
+      </label>
       <div id="timers"></div>
+      <p id="lobby-estimate" class="hint"></p>
+      <p id="lobby-validation" class="hint"></p>
       <button id="btn-start" class="primary full">▶️ Mulai Game</button>
     </div>
     <p id="lobby-note" class="hint">Menunggu host memulai…</p>

@@ -58,7 +58,7 @@ werewolf-game/
   pemain hidup tertua yang masih terhubung. Pemain putus bisa
   reconnect dengan nama + kode yang sama, peran dipertahankan.
   Room kosong dihapus setelah `ROOM_TTL_MIN` (default 30 menit).
-- **Mode Demo**: di client, main sendiri lawan bot tanpa server.
+- **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–12), peran, dan timer, baru klik Mulai Demo.
 
 ## Deploy — langkah 0 sampai 6
 

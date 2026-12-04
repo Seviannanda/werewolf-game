@@ -107,6 +107,11 @@ input::placeholder{color:#7d739e}
 label{font-size:14px; font-weight:600; color:#ddd3f5}
 .err{color:var(--red-soft); font-weight:600; min-height:0}
 .err:not(:empty){background:rgba(251,113,133,.12); border:1px solid rgba(251,113,133,.4); border-radius:10px; padding:8px 10px}
+/* Peringatan kuning di lobby saat server belum aktif — bukan error merah,
+   karena ini kondisi yang bisa diatasi (deploy Railway / main Mode Demo). */
+.warn{background:linear-gradient(180deg,#4a2f07,#3a2505); border:1px solid #d97706; border-radius:14px; padding:12px 14px; margin:10px 0; font-weight:600; color:#fde68a; font-size:14px}
+.warn code{color:#fff}
+#lobby-validation.bad{color:var(--red-soft); font-weight:700}
 .hint{color:var(--muted); font-size:13.5px}
 .steps{margin:14px 0 4px; padding:0; list-style:none; display:grid; gap:8px}
 .steps li{
