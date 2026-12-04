@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Werewolf — Main Bareng Teman</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><h1>🐺 Werewolf</h1><p class="sub">Ringan • Tanpa login • Kode room saja</p></header>
+<main id="app">
+  <!-- HOME -->
+  <section id="view-home" class="card">
+    <h2>Mulai main</h2>
+    <label>Namamu <input id="name" maxlength="20" placeholder="cth: Nanda" autocomplete="off"></label>
+    <div class="row">
+      <button id="btn-create" class="primary">Buat Room</button>
+      <button id="btn-demo" class="ghost">Mode Demo (lawan bot)</button>
+    </div>
+    <hr>
+    <label>Kode room <input id="code" maxlength="6" placeholder="cth: K7P2" autocomplete="off" style="text-transform:uppercase"></label>
+    <button id="btn-join" class="primary">Gabung Room</button>
+    <p id="home-err" class="err"></p>
+    <p class="hint">Diskusi suara pakai WA call / Discord — website ini hanya untuk peran, aksi malam, dan voting, jadi hemat kuota.</p>
+    <p class="hint" id="ws-hint"></p>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="view-lobby" class="card hidden">
+    <h2>Lobby — Room <span id="room-code"></span></h2>
+    <p>Bagikan kode ini ke temanmu. <button id="btn-copy" class="ghost small">Salin kode</button></p>
+    <ul id="player-list"></ul>
+    <div id="host-controls">
+      <h3>Pengaturan Room Master</h3>
+      <label>Preset peran
+        <select id="preset">
+          <option value="klasik">Klasik</option>
+          <option value="lengkap">Lengkap</option>
+          <option value="chaos">Chaos</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="manual"> Setting peran manual</label>
+      <div id="role-manual" class="hidden"></div>
+      <h4>Timer (5 detik – 1 menit, diskusi 1–3 menit)</h4>
+      <div id="timers"></div>
+      <button id="btn-start" class="primary">Mulai Game</button>
+    </div>
+    <p id="lobby-note" class="hint">Menunggu host memulai…</p>
+    <button id="btn-leave" class="ghost">Keluar</button>
+  </section>
+
+  <!-- GAME -->
+  <section id="view-game" class="card hidden">
+    <div class="topbar"><span id="phase-label"></span><span id="timer"></span></div>
+    <div id="event-banner" class="event hidden"></div>
+    <div id="role-card" class="role hidden"><button id="btn-role">🔒 Ketuk untuk lihat peranmu</button><div id="role-info" class="hidden"></div></div>
+    <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
+    <div id="morning-box" class="hidden"><h3>Pagi hari</h3><div id="morning-text"></div></div>
+    <div id="vote-box" class="hidden"><h3>Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><div id="vote-totals"></div></div>
+    <div id="players-box"><h3>Pemain</h3><ul id="game-players"></ul></div>
+    <div id="chat-box"><h3>Chat (teks saja)</h3><div id="chat-log"></div><div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div></div>
+    <div id="end-box" class="hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">Main Lagi</button></div>
+    <p id="game-err" class="err"></p>
+  </section>
+</main>
+<footer><small>Mode demo berjalan sepenuhnya di HP-mu (bot). Mode multiplayer butuh server Railway — isi <code>window.WS_URL</code> di <code>config.js</code>.</small></footer>
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
