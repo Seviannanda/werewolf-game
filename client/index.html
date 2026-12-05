@@ -145,16 +145,19 @@
         <p id="turn-desc"></p>
         <div class="turn-progress"><div id="turn-bar"></div></div>
         <p id="turn-status" class="turn-status"></p>
+        <p id="turn-timer" class="turn-timer"></p>
+        <button id="btn-turn-skip" class="ghost small hidden">⏭ Lanjut / Skip</button>
       </div>
     </div>
     <!-- Transisi fajar: tampil sebentar setelah malam selesai, sebelum pagi. -->
-    <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p></div>
+    <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p><div class="turn-progress"><div id="dawn-bar"></div></div></div>
+    <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
     <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
     <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
     <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
     <div id="morning-box" class="hidden"><h3>🌅 Pagi hari</h3><div id="morning-text"></div></div>
-    <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><div id="vote-totals"></div></div>
+    <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
     <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
     <div id="chat-box"><h3>💬 Chat (teks saja)</h3><div id="chat-log"></div><div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div></div>
     <div id="end-box" class="hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>

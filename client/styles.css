@@ -464,3 +464,26 @@ body.compact .slim-header{
   animation:typingPulse 1s ease-in-out infinite;
 }
 @keyframes typingPulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* ---- Pacing jujur: timer giliran, pesan terakhir, voting abstain ---- */
+/* Timer giliran malam: angka setting yang jujur + tombol Skip di kartu giliran. */
+.turn-timer{font-weight:700; color:var(--gold-soft); font-size:13.5px; margin:4px 0 0}
+#btn-turn-skip{margin-top:10px}
+/* Pesan terakhir (event + hasil pagi + hasil voting) tetap bisa dibaca ulang. */
+.last-msg{
+  background:rgba(255,255,255,.045); border:1px solid var(--line-soft);
+  border-radius:14px; padding:12px 14px; margin:10px 0;
+}
+.last-msg h3{margin:0 0 4px; font-size:15px}
+.last-msg p{margin:0; color:var(--muted); font-size:14px}
+/* Voting: abstain + konfirmasi kunci vote. */
+#btn-abstain{margin-top:8px}
+#vote-status{margin:8px 0 0}
+#vote-confirm{margin-top:10px}
+#vote-confirm p{font-weight:700; margin:0 0 8px}
+/* Progress bar transisi fajar (2,5 detik, bisa dibaca). */
+#dawn-bar{
+  height:100%; width:100%; border-radius:999px;
+  background:linear-gradient(90deg,#f59e0b,#fde68a);
+}
+.dawn-box .turn-progress{margin-top:12px}

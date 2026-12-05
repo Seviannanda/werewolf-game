@@ -701,20 +701,31 @@ function renderNightTurn(s, myTurn) {
   $('turn-desc').textContent = info.desc;
   const bar = $('turn-bar');
   const status = $('turn-status');
+  const ttimer = $('turn-timer');
+  const skipBtn = $('btn-turn-skip');
+  if (skipBtn) skipBtn.classList.add('hidden');
   if (myTurn) {
     // Giliran user: bar berdenyut, TIDAK ada hitung mundur otomatis.
+    // Tampilkan timer setting-nya supaya jujur, tapi game tetap menunggu.
+    const cfg = demo ? demoTimerSecsForStep(step) : null;
     bar.style.transition = 'none'; bar.style.width = '100%'; bar.classList.add('pulse');
     status.textContent = '✋ Giliranmu — pilih di bawah. Tidak ada batas waktu otomatis.';
+    if (ttimer) ttimer.textContent = cfg ? `⏱ Timer setting: ${cfg} dtk — giliranmu, tidak ada batas waktu otomatis.` : '';
   } else {
     bar.classList.remove('pulse');
     let actorName = '';
     if (demo && demo.phase === 'night') { const a = demoStepActor(step); if (a) actorName = a.name; }
     status.textContent = actorName ? `⏳ ${actorName} sedang beraksi…` : '⏳ Seseorang sedang beraksi dalam gelap…';
     if (demo) {
-      // Demo: giliran bot hanya 900ms — bar menyusut selama jeda itu.
+      // Demo: giliran bot memakai durasi jujur (min(setting, 6 dtk),
+      // minimal 3 dtk) — bukan 0,9 detik. Bar menyusut selama durasi itu,
+      // dan ada tombol Lanjut / Skip kalau user tidak mau menunggu.
+      const durMs = (demo.turnDurSec || 3) * 1000;
       bar.style.transition = 'none'; bar.style.width = '100%';
       void bar.offsetWidth; // reflow supaya transisi jalan
-      bar.style.transition = 'width .9s linear'; bar.style.width = '0%';
+      bar.style.transition = `width ${durMs / 1000}s linear`; bar.style.width = '0%';
+      if (ttimer && demo.turnCfgSec) ttimer.textContent = `⏱ Timer setting: ${demo.turnCfgSec} dtk • Bot beraksi setelah ±${demo.turnDurSec} dtk di demo — klik Lanjut / Skip kalau sudah siap.`;
+      if (skipBtn) { skipBtn.classList.remove('hidden'); skipBtn.onclick = () => demoSkipBotTurn(); }
     } else if (s.timerEndsAt) {
       // Multiplayer: bar mengikuti timer server untuk giliran ini.
       if (step !== lastTurnStep) { lastTurnStep = step; turnTotalMs = Math.max(1000, s.timerEndsAt - Date.now()); }
@@ -788,17 +799,60 @@ function renderGame(s) {
       : 'Tidak ada yang mati semalam.' +
       (s.morning.dogReveal ? `<br>🐕 Anjing menggonggong: ${s.morning.dogReveal.name} ternyata ${s.morning.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.` : '');
   } else mb.classList.add('hidden');
-  // Voting.
+  // Voting — TIDAK wajib. User memilih target (atau Abstain), lalu
+  // mengunci dengan tombol "Kunci Vote"; "Batalkan" mengosongkan pilihan.
+  // Vote baru terkirim saat dikunci; belum dikunci = belum vote.
   const vb = $('vote-box');
   vb.classList.toggle('hidden', s.phase !== 'voting');
-  if (s.phase === 'voting' && me && me.alive) {
-    $('vote-targets').innerHTML = s.players.filter(p => p.alive && p.id !== me.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('');
-    $('vote-targets').querySelectorAll('button').forEach(b => b.onclick = () => {
-      if (demo) { demoCastVote(b.dataset.id); return; }
-      send({ type: 'vote', targetId: b.dataset.id });
+  if (s.phase !== 'voting') votePick = null;
+  if (s.phase === 'voting' && me && me.alive && !(demo && demo.plagueId === me.id)) {
+    const alreadyVoted = demo ? demo.userVoted : voteDoneRound === s.round;
+    const vt = $('vote-targets');
+    vt.innerHTML = alreadyVoted ? '' : s.players.filter(p => p.alive && p.id !== me.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('');
+    const vs = $('vote-status'), vc = $('vote-confirm'), vpt = $('vote-picked-text');
+    const showConfirm = text => { if (vc) vc.classList.remove('hidden'); if (vpt) vpt.textContent = text; };
+    const markPicked = id => document.querySelectorAll('#vote-targets button').forEach(b => b.classList.toggle('picked', b.dataset.id === id));
+    vt.querySelectorAll('button').forEach(b => b.onclick = () => {
+      votePick = b.dataset.id; markPicked(votePick);
+      showConfirm(`Kamu memilih ${b.textContent} — klik Kunci Vote untuk mengunci.`);
     });
+    const ab = $('btn-abstain');
+    if (ab) {
+      ab.disabled = !!alreadyVoted;
+      ab.onclick = () => {
+        votePick = 'abstain'; markPicked(null);
+        showConfirm('Kamu memilih untuk tidak vote — klik Kunci Vote untuk mengunci.');
+      };
+    }
+    const lock = $('btn-vote-lock');
+    if (lock) lock.onclick = () => {
+      if (!votePick) return;
+      if (demo) {
+        if (votePick === 'abstain') demoCastAbstain(); else demoCastVote(votePick);
+      } else {
+        send({ type: 'vote', targetId: votePick === 'abstain' ? null : votePick });
+        voteDoneRound = s.round;
+        if (vs) vs.textContent = votePick === 'abstain' ? '✅ Kamu memilih untuk tidak vote.' : '✅ Vote-mu terkunci.';
+      }
+      votePick = null;
+      if (vc) vc.classList.add('hidden');
+    };
+    const cancel = $('btn-vote-cancel');
+    if (cancel) cancel.onclick = () => {
+      votePick = null;
+      if (vc) vc.classList.add('hidden');
+      document.querySelectorAll('#vote-targets button').forEach(b => b.classList.remove('picked'));
+      if (vs) vs.textContent = '';
+    };
+    if (alreadyVoted && vs) vs.textContent = '✅ Kamu sudah vote ronde ini.';
+    else if (!votePick && vs && !vc.classList.contains('hidden')) { /* biarkan teks konfirmasi */ }
+    else if (vs) vs.textContent = '';
+    if (votePick) {
+      markPicked(votePick === 'abstain' ? null : votePick);
+      showConfirm(votePick === 'abstain' ? 'Kamu memilih untuk tidak vote — klik Kunci Vote untuk mengunci.' : `Kamu memilih ${(s.players.find(p => p.id === votePick) || {}).name || ''} — klik Kunci Vote untuk mengunci.`);
+    }
   }
-  if (s.voteTotals) $('vote-totals').textContent = s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ');
+  if (s.voteTotals) $('vote-totals').textContent = (s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ')) + (s.abstainCount ? ` • Abstain: ${s.abstainCount} suara.` : '');
   // Grid pemain yang ringkas (bukan daftar memanjang). Hijau = hidup,
   // merah = mati. Hanya kotakmu sendiri yang bisa dibalik untuk melihat
   // peranmu; kotak pemain lain tidak bisa dibalik (pilih target tetap
@@ -885,10 +939,12 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, chat: demo.chat, winner: null, winText: demo.winText || null, settings };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, winner: null, winText: demo.winText || null, settings };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
+  if (demo.turnInt) clearInterval(demo.turnInt);
+  updateLastMsg();
   const t = $('timer');
   if (t) t.textContent = demo.phase === 'discussion' ? 'Diskusi — klik Lanjut ke Voting' : demo.phase === 'voting' ? 'Voting — pilih 1 pemain' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : '';
   const pl = $('phase-label');
@@ -901,12 +957,50 @@ function renderDemo() {
   if (demo.phase === 'night' && demo.nightStep === 'werewolf' && demo.me.alive && DEMO_WOLF_ROLES.includes(demo.me.role)) demoFilterWolfButtons();
   if (demo.phase === 'night' && demo.nightStep === 'cupid' && demo.me.alive && demo.me.role === 'cupid') demoMarkCupidPicks();
 }
-function demoShowWait(title, desc, onNext) {
+function demoShowWait(title, desc, onNext, btnLabel) {
   $('demo-wait-title').textContent = title;
   $('demo-wait-desc').textContent = desc;
   $('demo-wait-box').classList.remove('hidden');
+  $('btn-demo-wait-next').textContent = btnLabel || 'Lanjut';
   $('btn-demo-wait-next').onclick = () => { if (!demo) return; onNext(); };
 }
+// Pesan terakhir (event + hasil pagi + hasil voting) tetap terlihat di
+// layar game, supaya user bisa baca ulang kalau tadi terlewat.
+function updateLastMsg() {
+  const el = $('last-msg-text');
+  if (el && demo) el.textContent = demo.lastMsg || 'Belum ada pesan.';
+}
+// Timer malam yang jujur: tiap giliran memakai timer setting dari Room
+// (Werewolf 45 dtk di preset Santai, dst). Giliran bot di demo tidak
+// boleh melesat 0,9 detik — durasinya min(setting, 6 dtk), minimal 3 dtk
+// supaya sempat dibaca, plus tombol Lanjut / Skip kalau user bosan nunggu.
+function demoTimerSecsForStep(step) {
+  const t = settings.timers || {};
+  if (step === 'werewolf' || step === 'alpha') return t.werewolf || 30;
+  if (step === 'seer') return t.seer || 20;
+  if (step === 'doctor') return t.doctor || 20;
+  if (step === 'witch') return t.witch || 20;
+  return 30; // cupid / hunter: tidak ada setting timer sendiri
+}
+function demoBotTurnDuration(step) {
+  const cfg = demoTimerSecsForStep(step);
+  const dur = Math.max(3, Math.min(cfg, 6));
+  return { cfg, dur };
+}
+function demoStartTurnCountdown() {
+  clearInterval(demo.turnInt);
+  demo.turnInt = setInterval(() => {
+    if (!demo || demo.phase !== 'night') { clearInterval(demo.turnInt); return; }
+    const left = Math.max(0, Math.ceil(((demo.turnEndsAt || 0) - Date.now()) / 1000));
+    const t = $('turn-timer');
+    if (t && demo.turnCfgSec) t.textContent = `⏱ ${left} dtk lagi • Timer setting: ${demo.turnCfgSec} dtk — klik Lanjut / Skip kalau sudah siap.`;
+    if (left <= 0) clearInterval(demo.turnInt);
+  }, 250);
+}
+// Pilihan voting yang belum dikunci (target pemain atau 'abstain').
+// Voting TIDAK wajib: user boleh abstain. Vote baru terkirim saat
+// "Kunci Vote" ditekan; "Batalkan" mengosongkan pilihan.
+let votePick = null, voteDoneRound = 0;
 function demoRollEvent() {
   demo.event = null; demo.plagueId = null; demo.dogReveal = null;
   if (demo.round === 1) return; // malam pertama tanpa event
@@ -929,6 +1023,7 @@ function demoStartRound() {
   if (!demo) return;
   demo.morning = null; demo.voteTotals = null; demo.votes = {}; demo.userVoted = false; demo.nightStep = null; demo.awaiting = null;
   demoRollEvent();
+  demo.lastMsg = demo.event ? `🎲 Event malam ini: ${EVENTS[demo.event]}` : `🌙 Malam ${demo.round} — tanpa event.`;
   if (demo.event) {
     demo.phase = 'event'; renderDemo();
     $('event-title').textContent = '🎲 Event Malam Ini: ' + (EVENTS[demo.event] || '').split(' — ')[0];
@@ -973,6 +1068,21 @@ function demoBeginNightSteps() {
   }
   demoNextNightStep();
 }
+// Skip giliran bot yang SEDANG tampil — STATELESS, tidak memakai closure
+// idx/gen dari giliran lama. Tombol Skip di kartu giliran memakai fungsi
+// ini, supaya selalu bisa memajukan giliran bot yang tampil, walau
+// kartunya di-render ulang atau gilirannya berubah (mis. peran user
+// berganti di tengah malam). Kalau giliran yang tampil adalah giliran
+// user sendiri, jangan skip — user harus memilih.
+function demoSkipBotTurn() {
+  if (!demo || demo.phase !== 'night' || !demo.nightStep) return false;
+  const actor = demoStepActor(demo.nightStep);
+  if (actor && actor.id === 'me') return false;
+  clearTimeout(demo.botTurnTimeout); clearInterval(demo.turnInt);
+  demo.awaiting = null;
+  demoBotStep(demo.nightStep);
+  return true;
+}
 function demoNextNightStep() {
   if (!demo || demo.phase !== 'night') return;
   if (demo.nightStepIndex >= demo.nightSteps.length) { demoResolveNight(); return; }
@@ -988,11 +1098,19 @@ function demoNextNightStep() {
     renderDemo();
     return;
   }
-  // Giliran bot: jeda singkat supaya user sempat membaca, lalu bot beraksi.
+  // Giliran bot: durasi JUJUR mengikuti timer setting Room
+  // (min(setting, 6 dtk), minimal 3 dtk) supaya user sempat membaca
+  // siapa yang sedang beraksi — bukan melesat 0,9 detik. Ada tombol
+  // Lanjut / Skip di kartu giliran kalau user tidak mau menunggu.
+  const { cfg, dur } = demoBotTurnDuration(step);
+  demo.turnCfgSec = cfg; demo.turnDurSec = dur; demo.turnEndsAt = Date.now() + dur * 1000;
   demo.awaiting = null;
   renderDemo();
+  demoStartTurnCountdown();
   const gen = demo._gen, idx = demo.nightStepIndex;
-  setTimeout(() => { if (!demo || demo._gen !== gen || demo.phase !== 'night' || demo.nightStepIndex !== idx) return; demoBotStep(step); }, 900);
+  demo.botTurnTimeout = setTimeout(() => { if (!demo || demo._gen !== gen || demo.phase !== 'night' || demo.nightStepIndex !== idx) return; demoBotStep(step); }, dur * 1000);
+  const skip = $('btn-turn-skip');
+  if (skip) skip.onclick = () => demoSkipBotTurn();
 }
 function demoBotStep(step) {
   if (!demo) return;
@@ -1188,8 +1306,9 @@ function demoHunterCheck(deaths, done) {
     const nb = $('night-box'); nb.classList.remove('hidden');
     $('night-title').textContent = 'Pemburu mati — tembak 1 pemain';
     $('night-desc').textContent = 'Kamu mati sebagai Pemburu. Pilih 1 pemain untuk dibawa bersamamu.';
-    $('night-targets').innerHTML = demo.players.filter(p => p.alive && p.id !== hunter.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('');
+    $('night-targets').innerHTML = demo.players.filter(p => p.alive && p.id !== hunter.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('') + '<button data-id="">🚫 Tidak Menembak</button>';
     $('night-targets').querySelectorAll('button').forEach(b => b.onclick = () => {
+      if (!b.dataset.id) { demoSay('Sistem', `${hunter.name} memilih tidak menembak.`); demoHunterCheck(demo._pendingDeaths, done); return; }
       const t = demo.players.find(p => p.id === b.dataset.id);
       if (t && t.alive) {
         const extra = demoKill(t, 'ditembak Pemburu');
@@ -1218,28 +1337,41 @@ function demoAfterNightDeaths(deaths) {
   demo.morning = { deaths: deaths.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role] })), dogReveal: demo.dogReveal || null };
   const win = demoCheckWin();
   if (win) { demoEndGame(win.text); return; }
-  // Transisi fajar: tampil sebentar ("Fajar menyingsing…") sebelum diskusi,
-  // supaya pergantian malam → pagi tidak terasa mendadak. Otomatis lanjut,
-  // bukan klik tambahan — diskusi tetap menunggu tombol Lanjut ke Voting.
+  const mtext = deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.';
+  let extra = '';
+  if (demo.dogReveal) extra += ` 🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`;
+  if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) extra += ` 🦠 Wabah: ${pl.name} tidak bisa voting hari ini.`; }
+  if (demo.event) extra += ` 🎲 Event semalam: ${EVENTS[demo.event]}`;
+  demo.lastMsg = `🌅 Pagi Ronde ${demo.round}: ${mtext}${extra}`;
+  // Transisi fajar: tampil 2,5 detik dengan progress bar, supaya user
+  // sempat membaca — baru pengumuman pagi, yang MENUNGGU klik
+  // "Mulai Diskusi" (tidak auto-lanjut ke diskusi).
   demo.phase = 'morning';
   renderDemo();
   const db = $('dawn-box');
   db.classList.remove('hidden');
   $('dawn-title').textContent = `🌅 Fajar menyingsing — Ronde ${demo.round}`;
   $('dawn-text').textContent = deaths.length ? `${deaths.map(p => p.name).join(', ')} tidak bangun pagi ini.` : 'Tidak ada yang mati semalam. Desa bernapas lega.';
+  const dbar = $('dawn-bar');
+  if (dbar) { dbar.style.transition = 'none'; dbar.style.width = '100%'; void dbar.offsetWidth; dbar.style.transition = 'width 2.5s linear'; dbar.style.width = '0%'; }
   const gen = demo._gen;
   setTimeout(() => {
     if (!demo || demo._gen !== gen || demo.phase !== 'morning') return;
     db.classList.add('hidden');
-    demo.phase = 'discussion';
-    if (demo.dogReveal) demoSay('Sistem', `🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`);
-    if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) demoSay('Sistem', `🦠 Wabah: ${pl.name} tidak bisa voting besok.`); }
-    demoSay('Sistem', deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.');
-    renderDemo();
-    $('discuss-box').classList.remove('hidden');
-    $('btn-discuss-next').onclick = () => { if (!demo) return; demoStartVoting(); };
-    demoBotDiscuss();
-  }, 1800);
+    demoShowWait(`🌅 Pagi Hari — Ronde ${demo.round}`, `${mtext}${extra}`, () => demoStartDiscussion(), 'Mulai Diskusi');
+  }, 2500);
+}
+function demoStartDiscussion() {
+  if (!demo) return;
+  demo.phase = 'discussion';
+  const deaths = (demo.morning && demo.morning.deaths) || [];
+  if (demo.dogReveal) demoSay('Sistem', `🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`);
+  if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) demoSay('Sistem', `🦠 Wabah: ${pl.name} tidak bisa voting hari ini.`); }
+  demoSay('Sistem', deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.');
+  renderDemo();
+  $('discuss-box').classList.remove('hidden');
+  $('btn-discuss-next').onclick = () => { if (!demo) return; demoStartVoting(); };
+  demoBotDiscuss();
 }
 // Indikator "X sedang mengetik…" sebelum pesan bot muncul di diskusi,
 // supaya chat terasa hidup (satu per satu, bukan muncul sekaligus).
@@ -1273,7 +1405,8 @@ function demoBotDiscuss() {
 }
 function demoStartVoting() {
   if (!demo) return;
-  demo.phase = 'voting'; demo.votes = {}; demo.userVoted = false; demo.voteTotals = null;
+  demo.phase = 'voting'; demo.votes = {}; demo.userVoted = false; demo.voteTotals = null; demo.abstainCount = 0;
+  votePick = null; voteDoneRound = 0;
   renderDemo();
   const me = demo.me;
   if (!me.alive) {
@@ -1299,10 +1432,22 @@ function demoCastVote(targetId) {
   demoSay('Sistem', `Kamu voting ${target.name}.`);
   demoBotsVoteAndTally();
 }
+// Voting tidak wajib: abstain tercatat, dihitung di rekap, dan tidak
+// mengarah ke siapa pun. Kalau semua abstain / seri, tidak ada yang keluar.
+function demoCastAbstain() {
+  if (!demo || demo.phase !== 'voting' || demo.userVoted) return;
+  const me = demo.me;
+  if (!me.alive || demo.plagueId === me.id) return;
+  demo.votes[me.id] = { abstain: true };
+  demo.userVoted = true;
+  demoSay('Sistem', 'Kamu memilih untuk tidak vote.');
+  demoBotsVoteAndTally();
+}
 function demoBotsVoteAndTally() {
   if (!demo) return;
   for (const p of demo.players.filter(p => p.alive && p.bot)) {
     if (demo.plagueId === p.id) continue;
+    if (Math.random() < 0.15) { demo.votes[p.id] = { abstain: true }; continue; } // bot kadang abstain
     const cands = demo.players.filter(x => x.alive && x.id !== p.id);
     if (!cands.length) continue;
     const t = cands[Math.floor(Math.random() * cands.length)];
@@ -1314,14 +1459,19 @@ function demoBotsVoteAndTally() {
 function demoTallyVotes() {
   if (!demo) return;
   const totals = {};
-  for (const v of Object.values(demo.votes)) totals[v.targetId] = (totals[v.targetId] || 0) + v.weight;
+  let abstains = 0;
+  for (const v of Object.values(demo.votes)) {
+    if (v.abstain) { abstains++; continue; }
+    totals[v.targetId] = (totals[v.targetId] || 0) + v.weight;
+  }
   demo.voteTotals = totals;
+  demo.abstainCount = abstains;
   const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
   demo.phase = 'tally';
   if (!entries.length || (entries.length > 1 && entries[0][1] === entries[1][1])) {
     renderDemo();
-    demoShowWait('Voting seri', 'Suara terbanyak seri, tidak ada yang dikeluarkan. ' + (demo.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Rekap: ' + entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')), () => demoNextRound());
+    demoShowWait('Voting seri', `Suara terbanyak seri, tidak ada yang dikeluarkan.${abstains ? ` Abstain: ${abstains} suara.` : ''} ` + (demo.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Rekap: ' + (entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ') || 'tidak ada suara masuk') + '.'), () => demoNextRound(), 'Lanjut ke Malam 2');
     return;
   }
   const outId = entries[0][0];
@@ -1335,11 +1485,11 @@ function demoAfterTally(out, deaths, totals, entries) {
   if (!demo) return;
   demo.phase = 'tally'; // Hunter shot sempat mengubah fase ke 'night'; kembalikan.
   const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
-  const recap = `Rekap suara: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}. ${out.name} (${ROLES[out.role]}) dikeluarkan.` + (deaths.length > 1 ? ` Ikut mati: ${deaths.slice(1).map(p => p.name).join(', ')}.` : '');
+  const recap = `Rekap suara: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}.${demo.abstainCount ? ` Abstain: ${demo.abstainCount} suara.` : ''} ${out.name} (${ROLES[out.role]}) dikeluarkan.` + (deaths.length > 1 ? ` Ikut mati: ${deaths.slice(1).map(p => p.name).join(', ')}.` : '');
   const win = demoCheckWin();
   if (win) { demoEndGame(win.text); return; }
   renderDemo();
-  demoShowWait('Hasil voting', recap, () => demoNextRound());
+  demoShowWait('Hasil voting', recap, () => demoNextRound(), 'Lanjut ke Malam 2');
 }
 function demoNextRound() {
   if (!demo) return;
@@ -1397,6 +1547,26 @@ window.__werewolfDemo = {
   topbarVisible: () => getComputedStyle($('mini-header')).display !== 'none',
   demoPickNight: (id, step) => demoPickNight(id, step || (demo && demo.nightStep)),
   demoCastVote,
+  demoCastAbstain,
+  turnCfg: () => demo && demo.turnCfgSec,
+  turnDur: () => demo && demo.turnDurSec,
+  skipBotTurn: () => demoSkipBotTurn(),
+  turnTimerText: () => $('turn-timer').textContent,
+  skipTurnVisible: () => !$('btn-turn-skip').classList.contains('hidden'),
+  skipTurn: () => { const b = $('btn-turn-skip'); if (b && !b.classList.contains('hidden')) { b.click(); return true; } return false; },
+  lastMsg: () => demo && demo.lastMsg,
+  lastMsgText: () => $('last-msg-text').textContent,
+  morningWaitVisible: () => !$('demo-wait-box').classList.contains('hidden'),
+  waitBtnText: () => $('btn-demo-wait-next').textContent,
+  abstainVisible: () => !$('btn-abstain').closest('#vote-box').classList.contains('hidden'),
+  clickAbstain: () => $('btn-abstain').click(),
+  clickVoteLock: () => $('btn-vote-lock').click(),
+  clickVoteCancel: () => $('btn-vote-cancel').click(),
+  votePick: () => votePick,
+  voteConfirmVisible: () => !$('vote-confirm').classList.contains('hidden'),
+  votePickedText: () => $('vote-picked-text').textContent,
+  abstainCount: () => demo && demo.abstainCount,
+  userVoted: () => demo && demo.userVoted,
   demoWitchHeal, demoWitchPoison, demoWitchSkip,
   forceUserRole: role => {
     if (!demo || !ROLES[role]) return false;

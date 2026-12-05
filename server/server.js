@@ -130,7 +130,7 @@ function stateFor(room, me) {
     players: [...room.players.values()].map(publicPlayer),
     me: me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || me.role === 'minion' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role })) : [], witchPotions: me.role === 'witch' ? me.potions : null } : null,
     nightStep: room.nightStep, morning: room.morning, votes: room.phase === 'voting' && room.event === 'kabut' ? null : room.votes, // Kabut Tebal: voting anonim
-    voteTotals: room.voteTotals, log: room.log.slice(-30), settings: room.settings,
+    voteTotals: room.voteTotals, abstainCount: room.abstainCount || 0, log: room.log.slice(-30), settings: room.settings,
     chat: room.chat.slice(-50), winner: room.winner, winText: room.winText,
   };
 }
@@ -394,7 +394,7 @@ function resolveNight(room) {
 function startVoting(room) {
   clearTimer(room);
   if (checkWin(room)) { const w = checkWin(room); endGame(room, w); return; }
-  room.phase = 'voting'; room.votes = {}; room.voteTotals = null;
+  room.phase = 'voting'; room.votes = {}; room.voteTotals = null; room.abstainCount = 0;
   for (const p of room.players.values()) p.voted = false;
   setTimer(room, room.settings.timers.voting, 'Voting', () => tallyVotes(room));
   pushState(room);
@@ -403,6 +403,17 @@ function castVote(room, player, targetId) {
   if (room.phase !== 'voting') return { error: 'Bukan fase voting.' };
   if (!player.alive) return { error: 'Kamu sudah mati.' };
   if (room.plagueId === player.id) return { error: 'Kamu kena Wabah, tidak bisa voting.' };
+  // Voting tidak wajib: targetId kosong = abstain. Abstain tetap dihitung
+  // sebagai "sudah vote" untuk kuorum, tapi tidak mengarah ke siapa pun.
+  if (targetId == null || targetId === '') {
+    room.votes[player.id] = { abstain: true };
+    player.voted = true;
+    log(room, `${player.name} memilih tidak vote.`);
+    const alive = alivePlayers(room).filter(p => room.plagueId !== p.id);
+    if (Object.keys(room.votes).length >= alive.length) tallyVotes(room);
+    else pushState(room);
+    return { ok: true };
+  }
   const target = room.players.get(targetId);
   if (!target || !target.alive) return { error: 'Target tidak valid.' };
   const weight = player.role === 'mayor' ? 2 : 1;
@@ -416,8 +427,13 @@ function castVote(room, player, targetId) {
 function tallyVotes(room) {
   clearTimer(room);
   const totals = {};
-  for (const v of Object.values(room.votes)) totals[v.targetId] = (totals[v.targetId] || 0) + v.weight;
+  let abstains = 0;
+  for (const v of Object.values(room.votes)) {
+    if (v.abstain) { abstains++; continue; }
+    totals[v.targetId] = (totals[v.targetId] || 0) + v.weight;
+  }
   room.voteTotals = totals;
+  room.abstainCount = abstains;
   const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   room.phase = 'tally';
   if (!entries.length || (entries.length > 1 && entries[0][1] === entries[1][1])) {
