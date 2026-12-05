@@ -651,11 +651,11 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 .narrator-panel{background:linear-gradient(180deg,#422006,#1f1005);border:2px solid #f59e0b;border-radius:14px;padding:14px;margin-bottom:12px}
 .narrator-panel h3{margin:0 0 8px;color:#fde68a}
 .narr-script{font-style:italic;color:#fde68a;background:rgba(245,158,11,.12);border:1px dashed rgba(245,158,11,.5);border-radius:10px;padding:10px;margin:0 0 10px}
+.narr-hint{margin:6px 0 0;font-size:12px;opacity:.85}
 .narrator-panel .row{display:flex;gap:8px;margin-top:10px}
 .narrator-panel .row button{flex:1}
 .event-pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .event-pick-grid button{min-height:44px;font-size:13px}
-#narr-tiebreak{margin-top:10px}
 .narr-role-line{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(245,158,11,.25);font-size:14px}
 #narr-dashboard summary{cursor:pointer;font-weight:700;margin-top:10px}
 .wolf-tally{background:rgba(220,38,38,.14);border:1px solid rgba(248,113,113,.5);border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px;color:#fecaca}

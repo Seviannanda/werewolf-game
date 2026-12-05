@@ -154,8 +154,12 @@
          bawah chat/log. Warna + ikon beda untuk tiap jenis kemenangan. -->
     <div id="end-box" class="end-banner hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
     <!-- Panel Narator: hanya tampil kalau kamu Narator. Isinya naskah yang
-         dibacakan, tombol Lanjut (memajukan fase), Lewati Timer, pilihan
-         event manual, pemecah seri vote Werewolf, dan dashboard semua peran. -->
+         dibacakan, SATU tombol Lanjut (memajukan fase), pilihan event
+         manual, dan dashboard semua peran. Tombol "Lewati Timer" dihapus
+         2026-12-05: kerjanya sama persis dengan Lanjut (keduanya menjalankan
+         callback timer yang sama), jadi tombol dobel itu membingungkan.
+         Vote Werewolf yang seri DIUNDI ACAK oleh server/demo, bukan dipilih
+         Narator — jadi tidak ada lagi pemecah seri di panel ini. -->
     <div id="narrator-panel" class="narrator-panel hidden">
       <h3>🎙️ Panel Narator</h3>
       <p id="narr-script" class="narr-script"></p>
@@ -163,15 +167,10 @@
         <h4>🎲 Pilih event malam ini</h4>
         <div id="narr-event-grid" class="event-pick-grid"></div>
       </div>
-      <div id="narr-tiebreak" class="hidden">
-        <h4>⚖️ Vote Werewolf seri — pilih siapa yang dimakan</h4>
-        <div id="narr-tiebreak-grid" class="event-pick-grid"></div>
-        <button id="btn-narr-tie-none" class="ghost" type="button">Tidak ada korban malam ini</button>
-      </div>
       <div class="row">
-        <button id="btn-narr-next" class="primary" type="button">▶ Lanjut</button>
-        <button id="btn-narr-skip-timer" class="ghost" type="button">⏭ Lewati Timer</button>
+        <button id="btn-narr-next" class="primary" type="button">▶ Lanjut ke Fase Berikutnya</button>
       </div>
+      <p id="narr-next-hint" class="hint narr-hint">Lanjut = pindah ke fase berikutnya sekarang. Timer di atas hanya pengaman — kalau kamu tidak klik, fase lanjut sendiri saat timer habis.</p>
       <details id="narr-dashboard">
         <summary>👁️ Dashboard — semua peran</summary>
         <div id="narr-roles"></div>

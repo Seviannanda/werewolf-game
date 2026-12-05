@@ -149,7 +149,7 @@ function wolfTallyFor(room) {
   for (const ids of Object.values(n.wolfVotes)) for (const id of ids) counts[id] = (counts[id] || 0) + 1;
   const aliveWolves = alivePlayers(room).filter(isWolfVoter);
   const votedNames = Object.keys(n.wolfVotes).map(id => { const p = room.players.get(id); return p ? p.name : id; });
-  return { counts, voted: votedNames, votedCount: Object.keys(n.wolfVotes).length, total: aliveWolves.length, need: room.event === 'bulan_purnama' ? 2 : 1, tie: n.wolfTie || null };
+  return { counts, voted: votedNames, votedCount: Object.keys(n.wolfVotes).length, total: aliveWolves.length, need: room.event === 'bulan_purnama' ? 2 : 1 };
 }
 function narrScriptFor(room) {
   if (room.phase === 'night' && room.nightStep) return NARRATION['night_' + room.nightStep] || NARRATION.night_werewolf;
@@ -322,15 +322,6 @@ function setTimer(room, seconds, label, onTimeout) {
   pushState(room);
 }
 function clearTimer(room) { if (room.timer) { clearTimeout(room.timer); room.timer = null; } room.timerCb = null; }
-// Narator melewati timer: jalankan callback timeout-nya sekarang juga.
-function skipTimerNow(room) {
-  if (!room.timer && !room.timerCb) return false;
-  const cb = room.timerCb;
-  clearTimer(room);
-  if (cb) cb();
-  return true;
-}
-
 // ---- Event malam ----
 // forced: undefined = acak; 'none' = tanpa event; kunci event = event itu.
 function rollEvent(room, forced) {
@@ -359,7 +350,7 @@ function rollEvent(room, forced) {
 
 // ---- Fase malam ----
 function startNight(room, first) {
-  room.phase = 'night'; room.night = { victims: [], wolfChoice: null, seerChoice: null, seerResult: null, doctorChoice: [], witchHeal: false, witchPoison: null, alphaChoice: null, cupidChoice: [], wolfVotes: {}, wolfTie: null, wolfResolved: false };
+  room.phase = 'night'; room.night = { victims: [], wolfChoice: null, seerChoice: null, seerResult: null, doctorChoice: [], witchHeal: false, witchPoison: null, alphaChoice: null, cupidChoice: [], wolfVotes: {}, wolfResolved: false };
   room.morning = null; room.votes = {}; room.voteTotals = null;
   room._nightFirst = !!first;
   // Mode Narator + event manual (ronde > 1): Narator memilih event dulu.
@@ -401,10 +392,9 @@ function runNightStep(room) {
 // Dipakai saat timer langkah malam habis DAN saat Narator menekan Lanjut
 // di tengah langkah: langkah Werewolf menally vote dulu sebelum lanjut.
 function advanceNightStep(room) {
-  if (room.nightStep === 'werewolf' && room.night && !room.night.wolfResolved) {
-    const r = tallyWolfVotes(room);
-    if (r === 'tie-wait') return; // menunggu Narator memecah seri
-  }
+  // Langkah Werewolf menally vote dulu sebelum lanjut (mayoritas menang,
+  // seri diundi acak di tallyWolfVotes) — lalu lanjut ke langkah berikut.
+  if (room.nightStep === 'werewolf' && room.night && !room.night.wolfResolved) tallyWolfVotes(room);
   nextNightStep(room);
 }
 function nextNightStep(room) { room.nightStepIndex++; runNightStep(room); }
@@ -412,8 +402,8 @@ function nextNightStep(room) { room.nightStepIndex++; runNightStep(room); }
 // ---- Voting pack Werewolf (mayoritas) ----
 // Tiap serigala hidup (Werewolf, Alpha, Lone Wolf — Minion TIDAK ikut)
 // memberi 1 vote (atau 2 saat Bulan Purnama). Suara terbanyak menang.
-// Seri: tanpa Narator = tidak ada korban; dengan Narator = Narator
-// memilih di antara yang seri (room.night.wolfTie).
+// Seri = DIUNDI ACAK di antara yang seri — Narator TIDAK memutuskan
+// siapa yang dimakan (permintaan user 2026-12-05).
 function tallyWolfVotes(room) {
   const n = room.night;
   if (!n || n.wolfResolved) return 'done';
@@ -424,16 +414,13 @@ function tallyWolfVotes(room) {
   if (!entries.length) { n.wolfChoice = []; n.wolfResolved = true; log(room, 'Pack Werewolf tidak memilih korban malam ini.'); return 'done'; }
   const top = entries[0][1];
   const tiedTop = entries.filter(([, c]) => c === top).map(([id]) => id);
-  // Seri di posisi pemenang — butuh pemecah seri.
+  // Seri di posisi pemenang — DIUNDI ACAK di antara yang seri.
   if (tiedTop.length > 1 && need === 1) {
-    if (room.settings.narratorMode && room.narrator) {
-      n.wolfTie = tiedTop; n.wolfPreWinners = [];
-      setTimer(room, 30, 'Narator memecah seri vote Werewolf', () => { n.wolfTie = null; n.wolfChoice = []; n.wolfResolved = true; log(room, 'Vote Werewolf seri — Narator tidak memilih, tidak ada korban.'); nextNightStep(room); });
-      pushState(room);
-      return 'tie-wait';
-    }
-    n.wolfChoice = []; n.wolfResolved = true;
-    log(room, `Vote Werewolf seri (${top} suara) — tidak ada korban malam ini.`);
+    const picked = tiedTop[Math.floor(Math.random() * tiedTop.length)];
+    n.wolfChoice = [picked]; n.wolfResolved = true;
+    const tiedNames = tiedTop.map(id => { const pl = room.players.get(id); return pl ? pl.name : id; }).join(', ');
+    const pickedName = (room.players.get(picked) || {}).name || picked;
+    log(room, `Vote Werewolf seri (${top} suara) antara ${tiedNames} — diundi, yang dimakan: ${pickedName}.`);
     return 'done';
   }
   if (need === 2) {
@@ -442,18 +429,13 @@ function tallyWolfVotes(room) {
       const second = entries[1][1];
       const tiedSecond = entries.filter(([, c]) => c === second).map(([id]) => id);
       if (tiedSecond.length > 1) {
-        if (room.settings.narratorMode && room.narrator) {
-          n.wolfTie = tiedSecond; n.wolfPreWinners = winners;
-          setTimer(room, 30, 'Narator memecah seri vote Werewolf', () => { n.wolfTie = null; n.wolfChoice = winners; n.wolfResolved = true; log(room, 'Vote Werewolf seri untuk korban kedua — hanya 1 korban.'); nextNightStep(room); });
-          pushState(room);
-          return 'tie-wait';
-        }
-        // Tanpa Narator: hanya pemenang pertama yang jelas.
-        n.wolfChoice = winners; n.wolfResolved = true;
-        log(room, 'Vote Werewolf seri untuk korban kedua — hanya 1 korban.');
-        return 'done';
-      }
-      winners.push(entries[1][0]);
+        // Seri untuk korban kedua — DIUNDI ACAK di antara yang seri.
+        const picked = tiedSecond[Math.floor(Math.random() * tiedSecond.length)];
+        winners.push(picked);
+        const tiedNames = tiedSecond.map(id => { const pl = room.players.get(id); return pl ? pl.name : id; }).join(', ');
+        const pickedName = (room.players.get(picked) || {}).name || picked;
+        log(room, `Vote Werewolf seri untuk korban kedua (${second} suara) antara ${tiedNames} — diundi, korban kedua: ${pickedName}.`);
+      } else winners.push(entries[1][0]);
     }
     n.wolfChoice = winners; n.wolfResolved = true;
   } else {
@@ -463,23 +445,6 @@ function tallyWolfVotes(room) {
   const names = n.wolfChoice.map(id => { const p = room.players.get(id); return p ? p.name : id; }).join(', ');
   log(room, `Pack Werewolf memilih ${names} (${top} suara).`);
   return 'done';
-}
-function narratorBreakWolfTie(room, targetId) {
-  const n = room.night;
-  if (!n || !n.wolfTie || !n.wolfTie.length) return { error: 'Tidak ada vote seri yang menunggu.' };
-  if (targetId) {
-    if (!n.wolfTie.includes(targetId)) return { error: 'Target tidak ada di daftar seri.' };
-    n.wolfChoice = [...(n.wolfPreWinners || []), targetId].slice(0, room.event === 'bulan_purnama' ? 2 : 1);
-    const p = room.players.get(targetId);
-    log(room, `Narator memecah seri: ${p ? p.name : targetId} yang dimakan.`);
-  } else {
-    n.wolfChoice = [...(n.wolfPreWinners || [])];
-    log(room, 'Narator memecah seri: tidak ada korban tambahan.');
-  }
-  n.wolfTie = null; n.wolfPreWinners = null; n.wolfResolved = true;
-  clearTimer(room);
-  nextNightStep(room);
-  return { ok: true };
 }
 function nightAction(room, player, data) {
   if (room.phase !== 'night') return { error: 'Bukan fase malam.' };
@@ -528,8 +493,7 @@ function nightAction(room, player, data) {
     const aliveWolves = alivePlayers(room).filter(isWolfVoter);
     if (Object.keys(n.wolfVotes).length >= aliveWolves.length) {
       const r = tallyWolfVotes(room);
-      if (r === 'done') nextNightStep(room);
-      // 'tie-wait': tetap di langkah ini, menunggu Narator memecah seri.
+      if (r === 'done') nextNightStep(room); // seri sudah diundi acak di dalam tally
     }
     return { ok: true };
   }
@@ -863,21 +827,12 @@ function handle(ws, msg, ip) {
       const r = narratorNext(roomN); if (r.error) return send(ws, { type: 'error', message: r.error });
       return pushState(roomN);
     }
-    if (msg.type === 'narrator_skip_timer') {
-      if (!skipTimerNow(roomN)) return send(ws, { type: 'error', message: 'Tidak ada timer yang berjalan.' });
-      return pushState(roomN);
-    }
     if (msg.type === 'narrator_pick_event') {
       if (roomN.phase !== 'event') return send(ws, { type: 'error', message: 'Bukan waktunya memilih event.' });
       if (msg.event !== 'none' && !EVENTS[msg.event]) return send(ws, { type: 'error', message: 'Event tidak dikenal.' });
       clearTimer(roomN);
       rollEvent(roomN, msg.event);
       proceedNightSteps(roomN, !!roomN._nightFirst);
-      return pushState(roomN);
-    }
-    if (msg.type === 'narrator_tiebreak') {
-      const r = narratorBreakWolfTie(roomN, msg.targetId || null);
-      if (r.error) return send(ws, { type: 'error', message: r.error });
       return pushState(roomN);
     }
     if (msg.type === 'chat') {

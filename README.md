@@ -57,8 +57,8 @@ werewolf-game/
   (pilih dulu, lalu ✅ Konfirmasi — bisa diubah sebelum semua vote
   masuk). Tally live hanya terlihat di dalam pack. Suara terbanyak
   menang; kalau semua serigala sudah vote langsung dihitung, kalau
-  timer habis dihitung vote yang sudah masuk. Seri = tidak ada korban,
-  kecuali Mode Narator aktif — Narator yang memilih di antara yang seri.
+  timer habis dihitung vote yang sudah masuk. Seri = diundi acak di antara yang seri — Narator tidak memutuskan
+  siapa yang dimakan.
 - **Mode Narator (slot terpisah)**: di Lobby (⚙️ Pengaturan Room
   Master), centang "🎙️ Mode Narator — Berperan sebagai Narator" —
   pembuat room jadi Narator,
@@ -69,10 +69,10 @@ werewolf-game/
   Hasil → Ronde berikut), dengan naskah yang disarankan tiap fase untuk
   dibacakan di WA call / Discord. Mode Narator juga ada di Mode Demo:
   centang di Lobby demo, semua pemain jadi bot, dan Narator menguji
-  sendiri alur Lanjut + event + pemecah seri vote pack. Event tiap ronde bisa **Random**
+  sendiri alur Lanjut + event. Event tiap ronde bisa **Random**
   (diundi otomatis) atau **Manual** (Narator memilih 1 dari 8 event
   sebelum malam dimulai; kalau tidak memilih sampai timer habis,
-  fallback Random). Narator juga bisa **Lewati Timer** dan mengirim
+  fallback Random). Narator juga bisa mengirim
   pengumuman di chat desa dengan badge emas "Narator". Kalau Narator
   terputus / AFK, timer tetap jalan sebagai pengaman dan Narator bisa
   reconnect dengan nama + kode yang sama. Tanpa Mode Narator, game
