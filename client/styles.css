@@ -265,8 +265,24 @@ li.dead span:first-child{text-decoration:line-through}
 #chat-in{margin:0}
 #chat-box .row{margin:0}
 #btn-chat{flex:0 0 auto}
-#end-box{text-align:center}
-#win-title{color:var(--gold); font-size:24px; margin:0 0 6px}
+#end-box{text-align:center; border-radius:18px; padding:18px 14px; margin:12px 0}
+#win-title{font-size:28px; margin:0 0 6px}
+#win-text{font-weight:600; margin:0 0 12px}
+#end-box.end-village{background:linear-gradient(160deg,#14532d,#052e16 75%); border:2px solid #34d399}
+#end-box.end-village #win-title{color:#a7f3d0}
+#end-box.end-village #win-text{color:#d1fae5}
+#end-box.end-wolf{background:linear-gradient(160deg,#4c0519,#1f0712 75%); border:2px solid #fb7185}
+#end-box.end-wolf #win-title{color:#fecdd3}
+#end-box.end-wolf #win-text{color:#ffe4e6}
+#end-box.end-tanner{background:linear-gradient(160deg,#4c1d95,#2e1065 75%); border:2px solid #c084fc}
+#end-box.end-tanner #win-title{color:#e9d5ff}
+#end-box.end-tanner #win-text{color:#f3e8ff}
+#end-box.end-lone{background:linear-gradient(160deg,#334155,#0f172a 75%); border:2px solid #94a3b8}
+#end-box.end-lone #win-title{color:#e2e8f0}
+#end-box.end-lone #win-text{color:#f1f5f9}
+#end-box.end-lovers{background:linear-gradient(160deg,#831843,#500724 75%); border:2px solid #f472b6}
+#end-box.end-lovers #win-title{color:#fbcfe8}
+#end-box.end-lovers #win-text{color:#fce7f3}
 #all-roles li{background:rgba(255,255,255,.04); border:1px solid var(--line-soft); border-radius:12px; margin-bottom:6px}
 footer{text-align:center; color:var(--faint); padding:14px 14px 26px; font-size:12.5px; max-width:600px; margin:0 auto}
 footer code{color:#c4b5fd}
@@ -468,6 +484,16 @@ body.compact .slim-header{
 /* ---- Pacing jujur: timer giliran, pesan terakhir, voting abstain ---- */
 /* Timer giliran malam: angka setting yang jujur + tombol Skip di kartu giliran. */
 .turn-timer{font-weight:700; color:var(--gold-soft); font-size:13.5px; margin:4px 0 0}
+/* ---- Tombol Lewati (Skip): SENGAJA beda dari tombol lain ----
+   Bukan ungu solid seperti tombol utama, bukan abu-abu seperti ghost:
+   transparan + garis putus-putus emas + teks emas, lebih kecil, dan
+   terpisah dari tombol aksi utama — jelas ini aksi sekunder. */
+.skip-btn{
+  margin-top:12px; padding:8px 14px; min-height:38px; font-size:13px; font-weight:700;
+  background:transparent; border:1.5px dashed var(--gold); color:var(--gold-soft);
+  box-shadow:none; border-radius:999px;
+}
+.skip-btn:hover{background:rgba(251,191,36,.12); filter:none}
 #btn-turn-skip{margin-top:10px}
 /* Pesan terakhir (event + hasil pagi + hasil voting) tetap bisa dibaca ulang. */
 .last-msg{
@@ -481,9 +507,11 @@ body.compact .slim-header{
 #vote-status{margin:8px 0 0}
 #vote-confirm{margin-top:10px}
 #vote-confirm p{font-weight:700; margin:0 0 8px}
-/* Progress bar transisi fajar (2,5 detik, bisa dibaca). */
+/* Progress bar transisi fajar (10 detik, bisa dibaca). */
 #dawn-bar{
   height:100%; width:100%; border-radius:999px;
   background:linear-gradient(90deg,#f59e0b,#fde68a);
 }
 .dawn-box .turn-progress{margin-top:12px}
+.dawn-count{font-weight:700; font-size:13.5px; margin:10px 0 0}
+.dawn-box .primary{margin-top:12px}

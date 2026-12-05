@@ -724,7 +724,7 @@ function renderNightTurn(s, myTurn) {
       bar.style.transition = 'none'; bar.style.width = '100%';
       void bar.offsetWidth; // reflow supaya transisi jalan
       bar.style.transition = `width ${durMs / 1000}s linear`; bar.style.width = '0%';
-      if (ttimer && demo.turnCfgSec) ttimer.textContent = `⏱ Timer setting: ${demo.turnCfgSec} dtk • Bot beraksi setelah ±${demo.turnDurSec} dtk di demo — klik Lanjut / Skip kalau sudah siap.`;
+      if (ttimer && demo.turnCfgSec) ttimer.textContent = `⏱ Timer setting: ${demo.turnCfgSec} dtk • Bot beraksi setelah ±${demo.turnDurSec} dtk di demo — klik Lewati ⏭ kalau sudah siap.`;
       if (skipBtn) { skipBtn.classList.remove('hidden'); skipBtn.onclick = () => demoSkipBotTurn(); }
     } else if (s.timerEndsAt) {
       // Multiplayer: bar mengikuti timer server untuk giliran ini.
@@ -872,9 +872,21 @@ function renderGame(s) {
   const end = $('end-box');
   end.classList.toggle('hidden', s.phase !== 'ended');
   if (s.phase === 'ended') {
-    $('win-title').textContent = s.winText || 'Game selesai';
+    // Banner hasil PALING ATAS (end-box sudah dipindah ke atas view-game),
+    // dengan warna + ikon + judul yang beda per jenis kemenangan.
+    const banner = {
+      village: { cls: 'end-village', icon: '☀️', title: 'DESA MENANG!' },
+      wolf: { cls: 'end-wolf', icon: '🌕', title: 'WEREWOLF MENANG!' },
+      tanner: { cls: 'end-tanner', icon: '🎭', title: 'TANNER MENANG!' },
+      lone: { cls: 'end-lone', icon: '🐺', title: 'LONE WOLF MENANG!' },
+      lovers: { cls: 'end-lovers', icon: '💘', title: 'KEKASIH MENANG!' },
+    }[s.winner] || { cls: 'end-village', icon: '🏁', title: 'GAME SELESAI' };
+    end.className = 'end-banner ' + banner.cls;
+    $('win-title').textContent = `${banner.icon} ${banner.title}`;
+    $('win-text').textContent = s.winText || 'Game selesai';
     $('all-roles').innerHTML = s.players.map(p => `<li><span>${p.name}</span><span>${ROLES[p.role] || p.role || '?'}</span></li>`).join('');
     $('btn-again').classList.toggle('hidden', !(me && me.isHost));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 $('btn-chat').onclick = () => { const t = $('chat-in').value.trim(); if (!t) return; if (demo) demoChat(t); else send({ type: 'chat', text: t }); $('chat-in').value = ''; };
@@ -909,7 +921,7 @@ function startDemo() {
   startDemoWithPlayers(buildDemoPlayers(demoPlayerCount || 8));
 }
 function startDemoWithPlayers(players, fromRoom) {
-  demo = { players, round: 1, chat: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
+  demo = { players, round: 1, chat: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
   myCardFlipped = false;
   show('view-game');
   // Peran sudah dilihat di Room (tombol Main hanya muncul setelah reveal),
@@ -939,7 +951,7 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, winner: null, winText: demo.winText || null, settings };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, winner: demo.winner || null, winText: demo.winText || null, settings };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
@@ -993,7 +1005,7 @@ function demoStartTurnCountdown() {
     if (!demo || demo.phase !== 'night') { clearInterval(demo.turnInt); return; }
     const left = Math.max(0, Math.ceil(((demo.turnEndsAt || 0) - Date.now()) / 1000));
     const t = $('turn-timer');
-    if (t && demo.turnCfgSec) t.textContent = `⏱ ${left} dtk lagi • Timer setting: ${demo.turnCfgSec} dtk — klik Lanjut / Skip kalau sudah siap.`;
+    if (t && demo.turnCfgSec) t.textContent = `⏱ ${left} dtk lagi • Timer setting: ${demo.turnCfgSec} dtk — klik Lewati ⏭ kalau sudah siap.`;
     if (left <= 0) clearInterval(demo.turnInt);
   }, 250);
 }
@@ -1336,16 +1348,17 @@ function demoAfterNightDeaths(deaths) {
   if (!demo) return;
   demo.morning = { deaths: deaths.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role] })), dogReveal: demo.dogReveal || null };
   const win = demoCheckWin();
-  if (win) { demoEndGame(win.text); return; }
+  if (win) { demoEndGame(win.text, win.winner); return; }
   const mtext = deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.';
   let extra = '';
   if (demo.dogReveal) extra += ` 🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`;
   if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) extra += ` 🦠 Wabah: ${pl.name} tidak bisa voting hari ini.`; }
   if (demo.event) extra += ` 🎲 Event semalam: ${EVENTS[demo.event]}`;
   demo.lastMsg = `🌅 Pagi Ronde ${demo.round}: ${mtext}${extra}`;
-  // Transisi fajar: tampil 2,5 detik dengan progress bar, supaya user
-  // sempat membaca — baru pengumuman pagi, yang MENUNGGU klik
-  // "Mulai Diskusi" (tidak auto-lanjut ke diskusi).
+  // Transisi fajar: 10 DETIK dengan hitung mundur + tombol Lanjut,
+  // supaya user sempat membaca siapa yang mati semalam. Tidak ada lagi
+  // auto-lanjut 2,5 detik. Setelah 10 detik (atau klik Lanjut), baru
+  // pengumuman pagi, yang MENUNGGU klik "Mulai Diskusi".
   demo.phase = 'morning';
   renderDemo();
   const db = $('dawn-box');
@@ -1353,13 +1366,28 @@ function demoAfterNightDeaths(deaths) {
   $('dawn-title').textContent = `🌅 Fajar menyingsing — Ronde ${demo.round}`;
   $('dawn-text').textContent = deaths.length ? `${deaths.map(p => p.name).join(', ')} tidak bangun pagi ini.` : 'Tidak ada yang mati semalam. Desa bernapas lega.';
   const dbar = $('dawn-bar');
-  if (dbar) { dbar.style.transition = 'none'; dbar.style.width = '100%'; void dbar.offsetWidth; dbar.style.transition = 'width 2.5s linear'; dbar.style.width = '0%'; }
+  if (dbar) { dbar.style.transition = 'none'; dbar.style.width = '100%'; void dbar.offsetWidth; dbar.style.transition = 'width 10s linear'; dbar.style.width = '0%'; }
+  const dc = $('dawn-count');
+  let dawnLeft = 10;
+  const showDawnLeft = () => { if (dc) dc.textContent = `⏱ Lanjut otomatis dalam ${dawnLeft} dtk — klik Lanjut kalau sudah selesai membaca.`; };
+  showDawnLeft();
+  clearInterval(demo.dawnInt); clearTimeout(demo.dawnTimeout);
+  demo.dawnInt = setInterval(() => {
+    if (!demo || demo.phase !== 'morning') { clearInterval(demo.dawnInt); return; }
+    dawnLeft--;
+    if (dawnLeft <= 0) { clearInterval(demo.dawnInt); return; }
+    showDawnLeft();
+  }, 1000);
   const gen = demo._gen;
-  setTimeout(() => {
+  const finishDawn = () => {
+    clearTimeout(demo.dawnTimeout); clearInterval(demo.dawnInt);
     if (!demo || demo._gen !== gen || demo.phase !== 'morning') return;
     db.classList.add('hidden');
     demoShowWait(`🌅 Pagi Hari — Ronde ${demo.round}`, `${mtext}${extra}`, () => demoStartDiscussion(), 'Mulai Diskusi');
-  }, 2500);
+  };
+  demo.dawnTimeout = setTimeout(finishDawn, 10000);
+  const dn = $('btn-dawn-next');
+  if (dn) dn.onclick = () => finishDawn();
 }
 function demoStartDiscussion() {
   if (!demo) return;
@@ -1476,7 +1504,7 @@ function demoTallyVotes() {
   }
   const outId = entries[0][0];
   const out = demo.players.find(p => p.id === outId);
-  if (out.role === 'tanner') { demoEndGame(`Tanner (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.`); return; }
+  if (out.role === 'tanner') { demoEndGame(`Tanner (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.`, 'tanner'); return; }
   const deaths = demoKill(out, 'dikeluarkan lewat voting');
   demo._pendingDeaths = deaths;
   demoHunterCheck(deaths, () => demoAfterTally(out, deaths, totals, entries));
@@ -1487,7 +1515,7 @@ function demoAfterTally(out, deaths, totals, entries) {
   const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
   const recap = `Rekap suara: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}.${demo.abstainCount ? ` Abstain: ${demo.abstainCount} suara.` : ''} ${out.name} (${ROLES[out.role]}) dikeluarkan.` + (deaths.length > 1 ? ` Ikut mati: ${deaths.slice(1).map(p => p.name).join(', ')}.` : '');
   const win = demoCheckWin();
-  if (win) { demoEndGame(win.text); return; }
+  if (win) { demoEndGame(win.text, win.winner); return; }
   renderDemo();
   demoShowWait('Hasil voting', recap, () => demoNextRound(), 'Lanjut ke Malam 2');
 }
@@ -1506,9 +1534,9 @@ function demoCheckWin() {
   if (wolves.length >= villagers.length) return { winner: 'wolf', text: 'Jumlah Werewolf sudah sama dengan Warga. Werewolf menang!' };
   return null;
 }
-function demoEndGame(text) {
+function demoEndGame(text, winner) {
   if (!demo) return;
-  demo.phase = 'ended'; demo.winText = text; demo.nightStep = null; demo.awaiting = null;
+  demo.phase = 'ended'; demo.winText = text; demo.winner = winner || null; demo.nightStep = null; demo.awaiting = null;
   renderDemo();
   demoSay('Sistem', text);
 }
@@ -1542,6 +1570,16 @@ window.__werewolfDemo = {
   turnBarClass: () => $('turn-bar').className,
   dawnVisible: () => !$('dawn-box').classList.contains('hidden'),
   dawnText: () => $('dawn-text').textContent,
+  dawnCountdownText: () => $('dawn-count').textContent,
+  clickDawnNext: () => $('btn-dawn-next').click(),
+  dawnNextVisible: () => !$('dawn-box').classList.contains('hidden'),
+  skipBtnClass: () => $('btn-turn-skip').className,
+  skipBtnText: () => $('btn-turn-skip').textContent,
+  endVisible: () => !$('end-box').classList.contains('hidden'),
+  endBannerClass: () => $('end-box').className,
+  endTitle: () => $('win-title').textContent,
+  endIsFirstInGame: () => { const vg = $('view-game'); return vg.children[1] === $('end-box'); },
+  endGame: (text, winner) => demoEndGame(text, winner),
   typingVisible: () => !!document.querySelector('#chat-log .typing'),
   topbarText: () => $('tb-phase').textContent,
   topbarVisible: () => getComputedStyle($('mini-header')).display !== 'none',
