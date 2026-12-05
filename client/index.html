@@ -99,6 +99,35 @@
     <button id="btn-leave" class="ghost">Keluar</button>
   </section>
 
+  <!-- ROOM — ruang tunggu setelah host selesai atur setting.
+       Pemain join di sini, semua harus Siap, lalu host membagikan peran
+       (animasi kartu) sebelum Ronde 1 dimulai. Bukan daftar memanjang:
+       pemain tampil sebagai kartu-kartu dalam grid. -->
+  <section id="view-room" class="card hidden">
+    <h2>🚪 Room</h2>
+    <p id="room-mode" class="hint">Menunggu pemain lain…</p>
+    <div class="code-box"><span id="room-code-2"></span><button id="btn-copy-2" class="ghost small">📋 Salin kode</button></div>
+    <p id="room-ready-line" class="hint"></p>
+    <div id="room-grid" class="room-grid"></div>
+    <p id="deal-status" class="hint hidden"></p>
+    <div class="row">
+      <button id="btn-ready" class="primary">✅ Siap</button>
+      <button id="btn-deal" class="primary" disabled>🎴 Bagi Peran &amp; Mulai</button>
+    </div>
+    <p id="room-hint" class="hint"></p>
+    <button id="btn-room-leave" class="ghost">Keluar</button>
+    <div class="room-info">
+      <details id="room-roles-info">
+        <summary>🎭 Tentang Role — 15 peran</summary>
+        <div id="room-roles-list"></div>
+      </details>
+      <details id="room-events-info">
+        <summary>🎲 Event Malam — 8 event acak</summary>
+        <div id="room-events-list"></div>
+      </details>
+    </div>
+  </section>
+
   <!-- GAME -->
   <section id="view-game" class="card hidden">
     <div class="topbar"><span id="phase-label"></span><span id="timer"></span></div>

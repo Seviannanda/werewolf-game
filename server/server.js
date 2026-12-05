@@ -120,7 +120,7 @@ function send(ws, obj) { try { if (ws.readyState === 1) ws.send(JSON.stringify(o
 function broadcast(room, obj, exceptId) {
   for (const p of room.players.values()) if (p.ws && p.id !== exceptId) send(p.ws, obj);
 }
-function publicPlayer(p) { return { id: p.id, name: p.name, alive: p.alive, connected: !!p.ws, isHost: !!p.isHost }; }
+function publicPlayer(p) { return { id: p.id, name: p.name, alive: p.alive, connected: !!p.ws, isHost: !!p.isHost, ready: !!p.ready }; }
 // State yang boleh dilihat tiap pemain: perannya sendiri disembunyikan dari orang lain.
 function stateFor(room, me) {
   return {
@@ -172,7 +172,7 @@ function sanitizeSettings(s) {
   return { timers, roleCounts, preset, manual: !!s.manual };
 }
 function addPlayer(room, ws, name, isHost) {
-  const p = { id: uid(), name: String(name || 'Pemain').slice(0, 20), ws, isHost: !!isHost, alive: true, role: null, loverId: null, potions: null, voted: false, protectedBy: null, alphaUsed: false };
+  const p = { id: uid(), name: String(name || 'Pemain').slice(0, 20), ws, isHost: !!isHost, alive: true, role: null, loverId: null, potions: null, voted: false, protectedBy: null, alphaUsed: false, ready: false };
   room.players.set(p.id, p);
   if (ws) { ws._room = room; ws._playerId = p.id; }
   return p;
@@ -200,9 +200,11 @@ function buildRoleList(room) {
   return shuffle(list.slice(0, n));
 }
 function startGame(room) {
-  if (room.phase !== 'lobby') return { error: 'Game sudah dimulai.' };
+  if (room.phase !== 'lobby' && room.phase !== 'room') return { error: 'Game sudah dimulai.' };
   if (room.players.size < 6) return { error: 'Minimal 6 pemain untuk mulai.' };
   if (room.players.size > MAX_PLAYERS) return { error: `Maksimal ${MAX_PLAYERS} pemain.` };
+  // Dari Room: semua pemain harus sudah Siap dulu.
+  if (room.phase === 'room' && ![...room.players.values()].every(p => p.ready)) return { error: 'Belum semua pemain siap.' };
   // Mode manual: total peran harus sama dengan jumlah pemain, minimal
   // 1 Werewolf dan 2 Warga — kalau tidak, tolak mulai (client juga
   // menonaktifkan tombol Mulai, ini pengaman di server).
@@ -513,7 +515,7 @@ function handle(ws, msg, ip) {
     if (!joinAllowed(ip)) return send(ws, { type: 'error', message: 'Terlalu banyak percobaan gagal. Tunggu 1 menit.' });
     const room = rooms.get(String(msg.code || '').toUpperCase());
     if (!room) { recordFailedJoin(ip); return send(ws, { type: 'error', message: 'Kode room tidak ditemukan.' }); }
-    if (room.phase !== 'lobby') return send(ws, { type: 'error', message: 'Game sudah dimulai.' });
+    if (room.phase !== 'lobby' && room.phase !== 'room') return send(ws, { type: 'error', message: 'Game sudah dimulai.' });
     if (room.players.size >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room penuh.' });
     // Reconnect: nama sama, pemain sudah ada tapi terputus.
     const existing = [...room.players.values()].find(p => p.name === msg.name && !p.ws);
@@ -528,6 +530,14 @@ function handle(ws, msg, ip) {
   room.lastActivity = now();
   if (msg.type === 'update_settings' && player.isHost && room.phase === 'lobby') {
     room.settings = sanitizeSettings(msg.settings); return pushState(room);
+  }
+  if (msg.type === 'to_room' && player.isHost && room.phase === 'lobby') {
+    // Host selesai atur setting: pindah semua pemain ke Room (ruang tunggu).
+    room.phase = 'room'; return pushState(room);
+  }
+  if (msg.type === 'ready' && room.phase === 'room') {
+    player.ready = msg.ready === true;
+    return pushState(room);
   }
   if (msg.type === 'start_game' && player.isHost) {
     const r = startGame(room); if (r.error) return send(ws, { type: 'error', message: r.error });
@@ -544,7 +554,7 @@ function handle(ws, msg, ip) {
     const r = hunterShot(room, player, msg.targetId); if (r.length) pushState(room); return;
   }
   if (msg.type === 'play_again' && player.isHost && room.phase === 'ended') {
-    for (const p of room.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; }
+    for (const p of room.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; p.ready = false; }
     room.phase = 'lobby'; room.winner = null; room.winText = null; room.round = 0;
     return pushState(room);
   }

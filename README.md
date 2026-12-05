@@ -65,6 +65,7 @@ werewolf-game/
   reconnect dengan nama + kode yang sama, peran dipertahankan.
   Room kosong dihapus setelah `ROOM_TTL_MIN` (default 30 menit).
 - **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–20), peran, dan timer, baru klik Mulai Demo.
+- **Room (ruang tunggu)**: setelah host selesai atur setting, semua pemain masuk Room — kartu pemain dalam grid (bukan daftar memanjang), masing-masing harus menekan **Siap**, dan ada penjelasan **Tentang Role** (15 peran) + **Event Malam** (8 event) supaya pemain baru tidak bingung. Tombol Bagi Peran baru aktif kalau semua sudah Siap; lalu ada animasi bagi kartu (tiap kartu berubah jadi "?") sebelum Ronde 1 dimulai.
 
 ## Deploy — langkah 0 sampai 6
 

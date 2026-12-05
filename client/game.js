@@ -25,7 +25,7 @@ const EVENTS = {
 let ws = null, state = null, myName = '', demo = null;
 let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
 
-function show(id) { for (const v of ['view-home', 'view-lobby', 'view-game']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) { for (const v of ['view-home', 'view-lobby', 'view-room', 'view-game']) $(v).classList.toggle('hidden', v !== id); }
 function err(msg) { const e = $('home-err'); if (e) e.textContent = msg || ''; const g = $('game-err'); if (g) g.textContent = msg || ''; }
 function connect() {
   const url = window.WS_URL || '';
@@ -219,8 +219,9 @@ function renderLobbyPlayers(players) {
     ? `${players.length} pemain di lobby (demo: ${demoPlayerCount} pemain, bot mengisi sisanya)`
     : `${players.length} pemain di lobby (rencana ${expectedPlayers} pemain)`;
 }
-function updateLobbyMeta() {
-  const n = lobbyPlayerCount();
+// Cek validasi peran untuk jumlah pemain n (dipakai lobby setting dan Room).
+function lobbyRolesCheck(nOverride) {
+  const n = nOverride || lobbyPlayerCount();
   const counts = effectiveRoleCounts();
   const total = manualTotal(counts);
   const specials = manualSpecialsSum(counts);
@@ -228,7 +229,6 @@ function updateLobbyMeta() {
   // Di luar mode manual, Warga mengisi sisa (tidak ada di roleCounts).
   const filler = settings.manual ? 0 : Math.max(0, n - total);
   const wolves = (counts.werewolf || 0) + (counts.alpha || 0) + (counts.lone || 0) + (counts.minion || 0);
-  const v = $('lobby-validation'); const est = $('lobby-estimate'); const tot = $('role-total');
   let msg = '', bad = false;
   if (settings.manual) {
     if (total !== n) { msg = `⛔ Total peran (${total}) belum sama dengan jumlah pemain (${n}).`; bad = true; }
@@ -242,21 +242,27 @@ function updateLobbyMeta() {
     msg = `Preset ${settings.preset}: ${specials} peran khusus + ${villagers + filler} Warga = ${n} pemain.`;
   }
   if (!bad && wolves > Math.ceil(n / 3)) { msg += ' Hati-hati: tim Werewolf terlalu besar.'; bad = true; }
-  if (v) { v.textContent = msg; v.classList.toggle('bad', bad); }
-  if (tot) { tot.textContent = settings.manual ? `Total peran: ${total} / ${n}` : ''; tot.classList.toggle('hidden', !settings.manual); tot.classList.toggle('bad', bad); }
+  return { bad, msg, n, counts, total, villagers, wolves };
+}
+function updateLobbyMeta() {
+  const check = lobbyRolesCheck();
+  const n = check.n, total = check.total;
+  const v = $('lobby-validation'); const est = $('lobby-estimate'); const tot = $('role-total');
+  if (v) { v.textContent = check.msg; v.classList.toggle('bad', check.bad); }
+  if (tot) { tot.textContent = settings.manual ? `Total peran: ${total} / ${n}` : ''; tot.classList.toggle('hidden', !settings.manual); tot.classList.toggle('bad', check.bad); }
   const t = settings.timers;
   let round = t.discussion + t.voting;
-  if ((counts.werewolf || 0) > 0 || counts.alpha || counts.lone) round += t.werewolf;
-  if (counts.seer) round += t.seer;
-  if (counts.doctor) round += t.doctor;
-  if (counts.witch) round += t.witch;
+  if ((check.counts.werewolf || 0) > 0 || check.counts.alpha || check.counts.lone) round += t.werewolf;
+  if (check.counts.seer) round += t.seer;
+  if (check.counts.doctor) round += t.doctor;
+  if (check.counts.witch) round += t.witch;
   const fmt = s => `${Math.floor(s / 60)} mnt ${s % 60} dtk`;
   if (est) est.textContent = `⏱️ Estimasi: ±${fmt(round)} / ronde, ±${fmt(round * 4)} / game (sekitar 4 ronde).`;
   const startBtn = $('btn-start');
   if (startBtn) {
     if (lobbyMode === 'multi-offline') startBtn.disabled = true;
-    else if (lobbyMode === 'demo') startBtn.disabled = bad;
-    else if (lobbyMode === 'multi') startBtn.disabled = bad || !(state && state.players && state.players.length >= 6);
+    else if (lobbyMode === 'demo') startBtn.disabled = check.bad;
+    else if (lobbyMode === 'multi') startBtn.disabled = check.bad || !(state && state.players && state.players.length >= 6);
   }
 }
 $('btn-create').onclick = () => {
@@ -381,9 +387,11 @@ if (customCountInput) customCountInput.onchange = () => {
   renderLobbyPlayers(state && state.players ? state.players : [{ name: myName, isHost: true, connected: true }]); updateLobbyMeta(); if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
 };
 $('btn-start').onclick = () => {
-  if (lobbyMode === 'demo') { startDemo(); return; }
+  // Dari lobby setting, masuk Room dulu — jangan langsung mulai game.
+  // Di Room semua pemain harus Siap, lalu host membagikan peran.
+  if (lobbyMode === 'demo') { showDemoRoom(); return; }
   if (lobbyMode === 'multi-offline') return; // tidak ada server — tombol sudah nonaktif
-  send({ type: 'start_game' });
+  send({ type: 'to_room' });
 };
 $('btn-leave').onclick = () => {
   if (lobbyMode === 'demo' || lobbyMode === 'multi-offline') { lobbyMode = null; demo = null; show('view-home'); return; }
@@ -391,13 +399,145 @@ $('btn-leave').onclick = () => {
 };
 $('btn-copy').onclick = () => { if (state) navigator.clipboard?.writeText(state.code); };
 
+// ---- Room (ruang tunggu) ----
+// Alur: Homepage -> Lobby setting (atur peran + timer) -> Room (semua
+// pemain Siap, baca info peran/event) -> animasi bagi peran -> Ronde 1.
+let roomMode = null; // 'demo' | 'multi'
+let roomPlayers = []; // {id, name, isHost, bot, ready}
+let roomIsHost = false;
+let roomMyId = 'me';
+let roomGen = 0;
+let roomDealt = false;
+let roomDemoPlayers = null; // roster demo (nama + peran) yang sudah dibuat di Room
+const ROLE_EMOJI = { werewolf: '🐺', villager: '🧑', seer: '🔮', doctor: '🩺', witch: '🧪', hunter: '🏹', cupid: '💘', mayor: '👑', apprentice: '🎓', mason: '🧱', minion: '😈', alpha: '🌕', lone: '🐺', lycan: '🌑', tanner: '🎭' };
+
+function buildRoomExplainer() {
+  const rl = $('room-roles-list');
+  if (rl && !rl.dataset.built) {
+    rl.innerHTML = Object.keys(ROLES).map(r => `<div class="role-line"><b>${ROLE_EMOJI[r] || '•'} ${ROLES[r]}</b> — ${demoRoleDesc(r)}</div>`).join('');
+    rl.dataset.built = '1';
+  }
+  const el = $('room-events-list');
+  if (el && !el.dataset.built) {
+    el.innerHTML = Object.values(EVENTS).map(t => `<div class="role-line">${t}</div>`).join('');
+    el.dataset.built = '1';
+  }
+}
+function renderRoomPlayers() {
+  const grid = $('room-grid');
+  if (!grid) return;
+  grid.innerHTML = roomPlayers.map((p, i) => {
+    const cls = ['room-card', p.ready ? 'ready' : '', p.id === roomMyId ? 'me' : ''].join(' ');
+    const initial = p.name ? p.name.charAt(0).toUpperCase() : '?';
+    return `<div class="${cls}" data-idx="${i}"><div class="avatar">${initial}</div><div class="rname">${p.name}${p.isHost ? ' 👑' : ''}</div><div class="rstatus">${p.ready ? '✅ Siap' : '⏳ Belum siap'}</div></div>`;
+  }).join('');
+}
+function roomReadyCount() { return roomPlayers.filter(p => p.ready).length; }
+function updateRoomMeta() {
+  const total = roomPlayers.length, ready = roomReadyCount();
+  const rl = $('room-ready-line');
+  if (rl) rl.textContent = `Siap ${ready} / ${total} pemain`;
+  const dealBtn = $('btn-deal'), hint = $('room-hint');
+  if (!dealBtn || !hint) return;
+  const check = lobbyRolesCheck(total);
+  const allReady = total > 0 && ready === total;
+  if (!roomIsHost) {
+    dealBtn.disabled = true;
+    dealBtn.textContent = '🎴 Menunggu host membagikan peran…';
+    hint.textContent = allReady ? 'Semua pemain siap. Menunggu host membagikan peran.' : 'Tunggu semua pemain menekan Siap, lalu host membagikan peran.';
+    return;
+  }
+  dealBtn.textContent = '🎴 Bagi Peran & Mulai';
+  if (check.bad) { dealBtn.disabled = true; hint.textContent = check.msg; }
+  else if (!allReady) { dealBtn.disabled = true; hint.textContent = `Belum semua siap (${ready}/${total}). Tunggu pemain lain menekan Siap.`; }
+  else { dealBtn.disabled = false; hint.textContent = '✅ Semua siap — klik Bagi Peran & Mulai.'; }
+}
+function showRoom(mode, code, players, isHost, myId) {
+  roomMode = mode; roomIsHost = !!isHost; roomMyId = myId || 'me';
+  roomGen++; const gen = roomGen; roomDealt = false;
+  roomPlayers = players.map(p => ({ ...p, ready: !!p.ready }));
+  $('room-code-2').textContent = code || lobbyCode;
+  $('room-mode').textContent = mode === 'demo' ? 'Room — Mode Demo (lawan bot)' : 'Room — Multiplayer';
+  show('view-room');
+  buildRoomExplainer();
+  renderRoomPlayers();
+  const me = roomPlayers.find(p => p.id === roomMyId);
+  const readyBtn = $('btn-ready');
+  readyBtn.disabled = false;
+  readyBtn.textContent = me && me.ready ? '❌ Batal Siap' : '✅ Siap';
+  $('deal-status').classList.add('hidden');
+  updateRoomMeta();
+  if (mode === 'demo') {
+    // Bot auto-ready satu per satu dengan jeda, supaya terasa hidup.
+    roomPlayers.forEach((p, i) => {
+      if (!p.bot) return;
+      setTimeout(() => {
+        if (roomGen !== gen || roomMode !== 'demo') return;
+        p.ready = true; renderRoomPlayers(); updateRoomMeta();
+      }, 600 + i * 450 + Math.random() * 300);
+    });
+  }
+}
+function showDemoRoom() {
+  const total = demoPlayerCount || 8;
+  roomDemoPlayers = buildDemoPlayers(total);
+  const players = roomDemoPlayers.map(p => ({ id: p.id, name: p.name, isHost: p.isHost, bot: p.bot, ready: false }));
+  showRoom('demo', lobbyCode, players, true, 'me');
+}
+// Animasi bagi peran: tiap kartu berubah jadi "?" satu per satu, lalu lanjut.
+function playDealAnimation(done) {
+  const gen = roomGen;
+  $('btn-deal').disabled = true; $('btn-ready').disabled = true;
+  const ds = $('deal-status');
+  ds.classList.remove('hidden'); ds.textContent = '🎴 Membagikan peran…';
+  const grid = $('room-grid');
+  roomPlayers.forEach((p, i) => {
+    setTimeout(() => {
+      if (roomGen !== gen) return;
+      const card = grid.querySelector(`[data-idx="${i}"]`);
+      if (!card) return;
+      const av = card.querySelector('.avatar');
+      if (av) av.textContent = '❓';
+      card.classList.add('dealing');
+    }, i * 120);
+  });
+  setTimeout(() => {
+    if (roomGen !== gen) return;
+    ds.textContent = 'Peran dibagikan!';
+    roomDealt = true;
+    done();
+  }, 1200 + roomPlayers.length * 120);
+}
+$('btn-ready').onclick = () => {
+  const me = roomPlayers.find(p => p.id === roomMyId);
+  if (!me) return;
+  me.ready = !me.ready;
+  $('btn-ready').textContent = me.ready ? '❌ Batal Siap' : '✅ Siap';
+  renderRoomPlayers(); updateRoomMeta();
+  if (roomMode === 'multi') send({ type: 'ready', ready: me.ready });
+};
+$('btn-deal').onclick = () => {
+  if (!roomIsHost) return;
+  if (roomReadyCount() !== roomPlayers.length || !roomPlayers.length) return;
+  playDealAnimation(() => {
+    if (roomMode === 'demo') { startDemoWithPlayers(roomDemoPlayers); return; }
+    send({ type: 'start_game' });
+  });
+};
+$('btn-room-leave').onclick = () => {
+  roomMode = null; roomDemoPlayers = null;
+  if (ws) send({ type: 'leave' });
+  lobbyMode = null; demo = null; show('view-home'); state = null;
+};
+$('btn-copy-2').onclick = () => { navigator.clipboard?.writeText($('room-code-2').textContent || lobbyCode); };
+
 function onServer(s) {
   if (s.type === 'error') return err(s.message);
   if (s.type === 'seer_result') { alert(`Hasil cek Peramal: ${s.result.name} — ${s.result.isWolf ? 'WEREWOLF' : 'bukan Werewolf'}`); return; }
   if (s.type !== 'state') return;
   state = s; err('');
   if (s.phase === 'lobby') {
-    lobbyMode = 'multi';
+    lobbyMode = 'multi'; roomMode = null;
     show('view-lobby'); $('room-code').textContent = s.code; lobbyCode = s.code;
     $('lobby-mode').textContent = 'Lobby — Multiplayer';
     $('lobby-warning').classList.add('hidden');
@@ -408,6 +548,31 @@ function onServer(s) {
     $('lobby-note').textContent = isHost ? 'Kamu Room Master. Atur peran & timer, lalu mulai.' : 'Menunggu host memulai…';
     if (isHost) { renderTimers(); renderRoleManual(); }
     updateLobbyMeta();
+    return;
+  }
+  if (s.phase === 'room') {
+    // Ruang tunggu multiplayer: semua pemain pindah ke Room, klik Siap.
+    lobbyMode = 'multi';
+    const isHost = !!(s.me && s.me.isHost);
+    const players = s.players.map(p => ({ id: p.id, name: p.name, isHost: p.isHost, bot: false, ready: !!p.ready }));
+    if ($('view-room').classList.contains('hidden') || roomMode !== 'multi') {
+      showRoom('multi', s.code, players, isHost, s.me ? s.me.id : 'me');
+    } else {
+      // Sudah di Room: update grid saja, jangan reset animasi bagi peran
+      // yang mungkin sedang berjalan (gen guard di playDealAnimation).
+      roomPlayers = players;
+      roomIsHost = isHost;
+      renderRoomPlayers();
+      const me = roomPlayers.find(p => p.id === roomMyId);
+      $('btn-ready').textContent = me && me.ready ? '❌ Batal Siap' : '✅ Siap';
+      updateRoomMeta();
+    }
+    return;
+  }
+  // Game dimulai dari Room: mainkan dulu animasi bagi peran, baru tampilkan game.
+  if (roomMode === 'multi' && !$('view-room').classList.contains('hidden') && !roomDealt) {
+    roomDealt = true;
+    playDealAnimation(() => { show('view-game'); renderGame(s); });
     return;
   }
   show('view-game'); renderGame(s);
@@ -518,12 +683,17 @@ function buildDemoRoles(total) {
   if (!list.includes('werewolf')) list[0] = 'werewolf';
   return list;
 }
-function startDemo() {
-  const total = demoPlayerCount || 8;
+function buildDemoPlayers(total) {
   const names = shuffle([...BOT_NAMES]).slice(0, total - 1);
   const players = [{ id: 'me', name: myName, alive: true, isHost: true, bot: false }, ...names.map((n, i) => ({ id: 'bot' + i, name: n, alive: true, bot: true }))];
   const roles = shuffle(buildDemoRoles(total));
   players.forEach((p, i) => { p.role = roles[i]; p.loverId = null; p.potions = p.role === 'witch' ? { heal: 1, poison: 1 } : null; p.alphaUsed = false; p.voted = false; p._hunterShot = false; });
+  return players;
+}
+function startDemo() {
+  startDemoWithPlayers(buildDemoPlayers(demoPlayerCount || 8));
+}
+function startDemoWithPlayers(players) {
   demo = { players, round: 1, chat: [], phase: 'reveal', me: players[0], morning: null, voteTotals: null, winText: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, revealed: false, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
   show('view-game');
   $('role-info').classList.add('hidden'); $('btn-role').textContent = '🔒 Ketuk untuk lihat peranmu';
@@ -1007,6 +1177,16 @@ function demoEndGame(text) {
 }
 
 // Hook untuk pengujian otomatis (tidak memengaruhi permainan normal).
+window.__werewolfRoom = {
+  showDemoRoom,
+  getRoom: () => ({ mode: roomMode, dealt: roomDealt, isHost: roomIsHost, readyCount: roomReadyCount(), total: roomPlayers.length, players: roomPlayers.map(p => ({ id: p.id, name: p.name, ready: p.ready, bot: !!p.bot })) }),
+  clickReady: () => $('btn-ready').click(),
+  clickDeal: () => $('btn-deal').click(),
+  dealDisabled: () => $('btn-deal').disabled,
+  roomVisible: () => !$('view-room').classList.contains('hidden'),
+  gameVisible: () => !$('view-game').classList.contains('hidden'),
+  explainerBuilt: () => !!($('room-roles-list').children.length && $('room-events-list').children.length),
+};
 window.__werewolfDemo = {
   getDemo: () => demo,
   startDemo,
