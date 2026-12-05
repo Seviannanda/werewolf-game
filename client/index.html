@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="mini-header" class="mini-header"><span class="mini-logo">🐺</span><span>Werewolf</span></div>
 <button id="btn-help" class="help-btn" aria-label="Bantuan — info game">?</button>
 <div class="sky" aria-hidden="true"><div class="moon"></div></div>
 <header>
@@ -114,6 +115,9 @@
       <button id="btn-ready" class="primary">✅ Siap</button>
       <button id="btn-deal" class="primary" disabled>🎴 Bagi Peran &amp; Mulai</button>
     </div>
+    <div class="row">
+      <button id="btn-play" class="primary full hidden">▶ Main</button>
+    </div>
     <p id="room-hint" class="hint"></p>
     <button id="btn-room-leave" class="ghost">Keluar</button>
     <div class="room-info">
@@ -135,11 +139,10 @@
     <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
     <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
-    <div id="role-card" class="role hidden"><button id="btn-role">🔒 Ketuk untuk lihat peranmu</button><div id="role-info" class="hidden"></div></div>
     <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
     <div id="morning-box" class="hidden"><h3>🌅 Pagi hari</h3><div id="morning-text"></div></div>
     <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><div id="vote-totals"></div></div>
-    <div id="players-box"><h3>👥 Pemain</h3><ul id="game-players"></ul></div>
+    <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
     <div id="chat-box"><h3>💬 Chat (teks saja)</h3><div id="chat-log"></div><div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div></div>
     <div id="end-box" class="hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
     <p id="game-err" class="err"></p>

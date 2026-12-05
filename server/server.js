@@ -225,7 +225,10 @@ function startGame(room) {
   });
   room.round = 1; room.winner = null; room.winText = null; room.log = []; room.chat = [];
   log(room, `Game dimulai. ${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Werewolf.`);
-  startNight(room, true);
+  // Peran dibagikan, tapi Ronde 1 BELUM mulai: fase 'reveal'. Tiap pemain
+  // membalik kartunya sendiri di Room (server hanya mengirim peranmu
+  // sendiri lewat stateFor), lalu host menekan Main (begin_play).
+  room.phase = 'reveal';
   return { ok: true };
 }
 function setTimer(room, seconds, label, onTimeout) {
@@ -541,6 +544,13 @@ function handle(ws, msg, ip) {
   }
   if (msg.type === 'start_game' && player.isHost) {
     const r = startGame(room); if (r.error) return send(ws, { type: 'error', message: r.error });
+    return pushState(room);
+  }
+  if (msg.type === 'begin_play' && player.isHost) {
+    // Host menekan Main setelah semua pemain melihat perannya di Room:
+    // baru sekarang Ronde 1 (malam pertama) dimulai.
+    if (room.phase !== 'reveal') return send(ws, { type: 'error', message: 'Belum waktunya mulai.' });
+    startNight(room, true);
     return pushState(room);
   }
   if (msg.type === 'night_action') { const r = nightAction(room, player, msg); if (r.error) return send(ws, { type: 'error', message: r.error }); return; }

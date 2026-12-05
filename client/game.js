@@ -25,7 +25,12 @@ const EVENTS = {
 let ws = null, state = null, myName = '', demo = null;
 let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
 
-function show(id) { for (const v of ['view-home', 'view-lobby', 'view-room', 'view-game']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) {
+  for (const v of ['view-home', 'view-lobby', 'view-room', 'view-game']) $(v).classList.toggle('hidden', v !== id);
+  // Header besar + bulan hanya menonjol di homepage. Begitu masuk Lobby /
+  // Room / Game, tampil header kecil di pojok kiri atas saja.
+  document.body.classList.toggle('compact', id !== 'view-home');
+}
 function err(msg) { const e = $('home-err'); if (e) e.textContent = msg || ''; const g = $('game-err'); if (g) g.textContent = msg || ''; }
 function connect() {
   const url = window.WS_URL || '';
@@ -408,6 +413,8 @@ let roomIsHost = false;
 let roomMyId = 'me';
 let roomGen = 0;
 let roomDealt = false;
+let roomRevealed = false; // user sudah membalik kartunya sendiri di Room
+let roomFlipped = false; // kartu user sedang menampilkan peran (bukan "?")
 let roomDemoPlayers = null; // roster demo (nama + peran) yang sudah dibuat di Room
 const ROLE_EMOJI = { werewolf: '🐺', villager: '🧑', seer: '🔮', doctor: '🩺', witch: '🧪', hunter: '🏹', cupid: '💘', mayor: '👑', apprentice: '🎓', mason: '🧱', minion: '😈', alpha: '🌕', lone: '🐺', lycan: '🌑', tanner: '🎭' };
 
@@ -423,17 +430,70 @@ function buildRoomExplainer() {
     el.dataset.built = '1';
   }
 }
+// Peran user sendiri untuk dibalik di Room — TIDAK PERNAH peran pemain lain.
+// Demo: dari roomDemoPlayers. Multiplayer: dari state.me (server hanya
+// mengirim peranmu sendiri; daftar pemain tidak berisi peran siapa pun).
+function roomMyRoleInfo() {
+  if (roomMode === 'demo' && roomDemoPlayers) {
+    const me = roomDemoPlayers.find(p => p.id === 'me');
+    if (me && me.role) return { role: me.role, name: ROLES[me.role], desc: demoRoleDesc(me.role) };
+    return null;
+  }
+  if (state && state.me && state.me.role) return { role: state.me.role, name: state.me.roleName, desc: state.me.roleDesc };
+  return null;
+}
 function renderRoomPlayers() {
   const grid = $('room-grid');
   if (!grid) return;
+  const info = roomDealt ? roomMyRoleInfo() : null;
   grid.innerHTML = roomPlayers.map((p, i) => {
-    const cls = ['room-card', p.ready ? 'ready' : '', p.id === roomMyId ? 'me' : ''].join(' ');
+    const isMe = p.id === roomMyId;
+    const cls = ['room-card', p.ready ? 'ready' : '', isMe ? 'me' : '', roomDealt ? 'dealt' : ''].join(' ');
     const initial = p.name ? p.name.charAt(0).toUpperCase() : '?';
-    return `<div class="${cls}" data-idx="${i}"><div class="avatar">${initial}</div><div class="rname">${p.name}${p.isHost ? ' 👑' : ''}</div><div class="rstatus">${p.ready ? '✅ Siap' : '⏳ Belum siap'}</div></div>`;
+    if (!roomDealt) {
+      return `<div class="${cls}" data-idx="${i}"><div class="avatar">${initial}</div><div class="rname">${p.name}${p.isHost ? ' 👑' : ''}</div><div class="rstatus">${p.ready ? '✅ Siap' : '⏳ Belum siap'}</div></div>`;
+    }
+    // Peran sudah dibagikan: tiap kartu menampilkan "?" di depan.
+    const front = `<div class="flip-front"><div class="avatar">❓</div><div class="rname">${p.name}${p.isHost ? ' 👑' : ''}</div><div class="rstatus">${isMe ? '👆 Ketuk kartumu' : '🔒 Rahasia'}</div></div>`;
+    const back = isMe && info
+      ? `<div class="flip-back"><div class="role-emoji">${ROLE_EMOJI[info.role] || '❓'}</div><div class="rname">${info.name}</div><div class="rdesc">${info.desc}</div></div>`
+      : `<div class="flip-back"><div class="avatar">❓</div><div class="rname">${p.name}</div><div class="rstatus">🔒 Rahasia</div></div>`;
+    const flipCls = (isMe && roomFlipped) ? ' flipped' : '';
+    const lockCls = isMe ? ' flippable' : ' locked';
+    return `<div class="${cls}${flipCls}${lockCls}" data-idx="${i}"><div class="flip-inner">${front}${back}</div></div>`;
   }).join('');
+  // Hanya kartu user sendiri yang bisa dibalik. Kartu pemain lain terkunci
+  // dan tidak pernah menampilkan peran mereka ke client ini.
+  const mine = grid.querySelector('.room-card.me.flippable');
+  if (mine) mine.onclick = () => {
+    roomFlipped = !roomFlipped;
+    mine.classList.toggle('flipped', roomFlipped);
+    if (roomFlipped && !roomRevealed) { roomRevealed = true; updateRoomPlayBtn(); }
+  };
+}
+// Setelah animasi bagi peran: masuk tahap reveal di Room (belum mulai game).
+// Tombol Siap / Bagi disembunyikan, user membalik kartunya sendiri dulu.
+function enterRoomReveal() {
+  roomDealt = true;
+  renderRoomPlayers();
+  $('btn-deal').classList.add('hidden');
+  $('btn-ready').classList.add('hidden');
+  const ds = $('deal-status');
+  ds.classList.remove('hidden');
+  ds.textContent = '🎴 Peran dibagikan! Klik kartumu sendiri untuk melihat peranmu.';
+  updateRoomPlayBtn();
+}
+function updateRoomPlayBtn() {
+  const play = $('btn-play');
+  if (!play) return;
+  if (roomIsHost && roomRevealed) { play.classList.remove('hidden'); play.disabled = false; }
+  else play.classList.add('hidden');
+  if (!roomIsHost) $('room-hint').textContent = 'Klik kartumu untuk melihat peranmu, lalu tunggu host menekan Main.';
 }
 function roomReadyCount() { return roomPlayers.filter(p => p.ready).length; }
 function updateRoomMeta() {
+  // Setelah peran dibagikan, tahap reveal yang mengatur UI Room.
+  if (roomDealt) return;
   const total = roomPlayers.length, ready = roomReadyCount();
   const rl = $('room-ready-line');
   if (rl) rl.textContent = `Siap ${ready} / ${total} pemain`;
@@ -455,6 +515,10 @@ function updateRoomMeta() {
 function showRoom(mode, code, players, isHost, myId) {
   roomMode = mode; roomIsHost = !!isHost; roomMyId = myId || 'me';
   roomGen++; const gen = roomGen; roomDealt = false;
+  roomRevealed = false; roomFlipped = false;
+  $('btn-deal').classList.remove('hidden');
+  $('btn-ready').classList.remove('hidden');
+  $('btn-play').classList.add('hidden');
   roomPlayers = players.map(p => ({ ...p, ready: !!p.ready }));
   $('room-code-2').textContent = code || lobbyCode;
   $('room-mode').textContent = mode === 'demo' ? 'Room — Mode Demo (lawan bot)' : 'Room — Multiplayer';
@@ -519,10 +583,18 @@ $('btn-ready').onclick = () => {
 $('btn-deal').onclick = () => {
   if (!roomIsHost) return;
   if (roomReadyCount() !== roomPlayers.length || !roomPlayers.length) return;
+  // Bagi peran dulu (animasi kartu), lalu masuk tahap reveal di Room:
+  // tiap pemain membalik kartunya sendiri, baru host menekan Main.
   playDealAnimation(() => {
-    if (roomMode === 'demo') { startDemoWithPlayers(roomDemoPlayers); return; }
-    send({ type: 'start_game' });
+    enterRoomReveal();
+    if (roomMode === 'demo') return; // peran demo sudah ada di roomDemoPlayers
+    send({ type: 'start_game' }); // server membagikan peran (hanya peranmu sendiri yang dikirim balik)
   });
+};
+$('btn-play').onclick = () => {
+  if (!roomIsHost || !roomRevealed) return;
+  if (roomMode === 'demo') { startDemoWithPlayers(roomDemoPlayers, true); return; }
+  send({ type: 'begin_play' });
 };
 $('btn-room-leave').onclick = () => {
   roomMode = null; roomDemoPlayers = null;
@@ -569,6 +641,29 @@ function onServer(s) {
     }
     return;
   }
+  // Peran sudah dibagikan server (fase 'reveal'): tetap di Room, tiap
+  // pemain membalik kartunya sendiri. Server hanya mengirim peranmu
+  // sendiri (s.me.role); peran pemain lain tidak ada di state ini.
+  if (s.phase === 'reveal') {
+    lobbyMode = 'multi';
+    const isHost = !!(s.me && s.me.isHost);
+    const players = s.players.map(p => ({ id: p.id, name: p.name, isHost: p.isHost, bot: false, ready: !!p.ready }));
+    if ($('view-room').classList.contains('hidden') || roomMode !== 'multi') {
+      showRoom('multi', s.code, players, isHost, s.me ? s.me.id : 'me');
+    } else {
+      roomPlayers = players;
+      roomIsHost = isHost;
+    }
+    roomDealt = true;
+    renderRoomPlayers();
+    const ds = $('deal-status');
+    ds.classList.remove('hidden');
+    ds.textContent = '🎴 Peran dibagikan! Klik kartumu sendiri untuk melihat peranmu.';
+    $('btn-deal').classList.add('hidden');
+    $('btn-ready').classList.add('hidden');
+    updateRoomPlayBtn();
+    return;
+  }
   // Game dimulai dari Room: mainkan dulu animasi bagi peran, baru tampilkan game.
   if (roomMode === 'multi' && !$('view-room').classList.contains('hidden') && !roomDealt) {
     roomDealt = true;
@@ -580,6 +675,7 @@ function onServer(s) {
 
 // ---- Render game ----
 let timerInt = null;
+let myCardFlipped = false; // kotak pemain sendiri sedang menampilkan peran (bukan nama)
 function renderGame(s) {
   $('phase-label').textContent = `Ronde ${s.round} — ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`;
   const eb = $('event-banner');
@@ -588,12 +684,12 @@ function renderGame(s) {
   clearInterval(timerInt);
   const tick = () => { const left = s.timerEndsAt ? Math.max(0, Math.ceil((s.timerEndsAt - Date.now()) / 1000)) : 0; $('timer').textContent = s.timerEndsAt ? `${s.timerLabel || ''} ${left} dtk` : ''; };
   tick(); timerInt = setInterval(tick, 500);
-  // Kartu peran.
+  // Peranmu TIDAK lagi tampil sebagai kartu besar — perannya menempel di
+  // kotak pemainmu sendiri di grid bawah (ketuk untuk membalik kartu).
   const me = s.me;
-  $('role-card').classList.toggle('hidden', !me || !me.role);
+  let myRoleHTML = '';
   if (me && me.role) {
-    const info = $('role-info');
-    info.innerHTML = `<b>${me.roleName}</b><p>${me.roleDesc || ''}</p>` +
+    myRoleHTML = `<div class="role-emoji">${ROLE_EMOJI[me.role] || '❓'}</div><b>${me.roleName}</b><p>${me.roleDesc || ''}</p>` +
       (me.wolves && me.wolves.length ? `<p>🐺 Pack: ${me.wolves.map(w => w.name).join(', ')}</p>` : '') +
       (me.masons && me.masons.length ? `<p>🧱 Mason lain: ${me.masons.join(', ')}</p>` : '') +
       (me.lovers && me.lovers.length ? `<p>❤️ Kekasihmu ada di game ini.</p>` : '') +
@@ -641,8 +737,21 @@ function renderGame(s) {
     });
   }
   if (s.voteTotals) $('vote-totals').textContent = s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ');
-  // Daftar pemain, chat, akhir.
-  $('game-players').innerHTML = s.players.map(p => `<li class="${p.alive ? '' : 'dead'}"><span>${p.name}${p.id === (me && me.id) ? ' (kamu)' : ''}${p.isHost ? ' 👑' : ''}</span><span>${p.alive ? 'hidup' : 'mati'}</span></li>`).join('');
+  // Grid pemain yang ringkas (bukan daftar memanjang). Hijau = hidup,
+  // merah = mati. Hanya kotakmu sendiri yang bisa dibalik untuk melihat
+  // peranmu; kotak pemain lain tidak bisa dibalik (pilih target tetap
+  // lewat tombol picker malam / voting, bukan lewat grid ini).
+  const gp = $('game-players');
+  gp.innerHTML = s.players.map(p => {
+    const isMe = !!(me && p.id === me.id);
+    const initial = p.name ? p.name.charAt(0).toUpperCase() : '?';
+    const front = `<div class="gfront"><div class="avatar">${initial}</div><div class="gname">${p.name}${isMe ? ' (kamu)' : ''}${p.isHost ? ' 👑' : ''}</div><div class="gstatus">${p.alive ? '🟢 Hidup' : '🔴 Mati'}</div></div>`;
+    const back = isMe ? `<div class="gback">${myRoleHTML || '<b>Peranmu</b>'}</div>` : '';
+    const cls = ['gcard', p.alive ? 'alive' : 'dead', isMe ? 'me' : '', isMe && myCardFlipped ? 'flipped' : ''].join(' ');
+    return `<div class="${cls}" data-id="${p.id}"><div class="flip-inner">${front}${back}</div></div>`;
+  }).join('');
+  const mine = gp.querySelector('.gcard.me');
+  if (mine) mine.onclick = () => { myCardFlipped = !myCardFlipped; mine.classList.toggle('flipped', myCardFlipped); };
   $('chat-log').innerHTML = (s.chat || []).map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join('');
   const end = $('end-box');
   end.classList.toggle('hidden', s.phase !== 'ended');
@@ -652,16 +761,6 @@ function renderGame(s) {
     $('btn-again').classList.toggle('hidden', !(me && me.isHost));
   }
 }
-$('btn-role').onclick = () => {
-  $('role-info').classList.toggle('hidden');
-  $('btn-role').textContent = $('role-info').classList.contains('hidden') ? '🔒 Ketuk untuk lihat peranmu' : '🙈 Sembunyikan peranmu';
-  // Demo: gerbang reveal — game baru mulai setelah user benar-benar melihat perannya.
-  if (demo && demo.phase === 'reveal' && !$('role-info').classList.contains('hidden')) {
-    demo.revealed = true;
-    const w = $('demo-wait-desc');
-    if (w) w.textContent = `Peranmu: ${ROLES[demo.me.role]}. Kalau sudah siap, tekan Lanjut untuk masuk ke malam pertama.`;
-  }
-};
 $('btn-chat').onclick = () => { const t = $('chat-in').value.trim(); if (!t) return; if (demo) demoChat(t); else send({ type: 'chat', text: t }); $('chat-in').value = ''; };
 $('btn-again').onclick = () => { if (demo) { showLocalLobby('demo', null, true); return; } send({ type: 'play_again' }); };
 
@@ -693,17 +792,15 @@ function buildDemoPlayers(total) {
 function startDemo() {
   startDemoWithPlayers(buildDemoPlayers(demoPlayerCount || 8));
 }
-function startDemoWithPlayers(players) {
-  demo = { players, round: 1, chat: [], phase: 'reveal', me: players[0], morning: null, voteTotals: null, winText: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, revealed: false, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
+function startDemoWithPlayers(players, fromRoom) {
+  demo = { players, round: 1, chat: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
+  myCardFlipped = false;
   show('view-game');
-  $('role-info').classList.add('hidden'); $('btn-role').textContent = '🔒 Ketuk untuk lihat peranmu';
-  demo.chat.push({ name: 'Sistem', text: `Mode Demo: peranmu sudah dibagikan. Lihat dulu peranmu, baru game dimulai.` });
+  // Peran sudah dilihat di Room (tombol Main hanya muncul setelah reveal),
+  // jadi Ronde 1 langsung dimulai — tidak ada lagi gerbang reveal di game.
+  demo.chat.push({ name: 'Sistem', text: fromRoom ? 'Mode Demo: peran sudah kamu lihat di Room. Ronde 1 dimulai.' : 'Mode Demo: game dimulai.' });
   renderDemo();
-  demoShowWait('Peranmu sudah dibagikan', 'Ketuk "Ketuk untuk lihat peranmu" di atas untuk melihat peranmu, lalu tekan Lanjut untuk masuk ke malam pertama.', () => {
-    if (!demo || !demo.revealed) { err('Lihat dulu peranmu — ketuk tombol peran di atas.'); return; }
-    err('');
-    demoStartRound();
-  });
+  demoStartRound();
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // demoSay hanya menambah chat — TIDAK me-render ulang seluruh UI, supaya
@@ -726,17 +823,15 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const phaseMap = { reveal: 'lobby', event: 'night' };
-  const s = { phase: phaseMap[demo.phase] || demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, chat: demo.chat, winner: null, winText: demo.winText || null, settings };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, chat: demo.chat, winner: null, winText: demo.winText || null, settings };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
   const t = $('timer');
-  if (t) t.textContent = demo.phase === 'discussion' ? 'Diskusi — klik Lanjut ke Voting' : demo.phase === 'voting' ? 'Voting — pilih 1 pemain' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : demo.phase === 'reveal' ? 'Lihat peranmu dulu' : '';
+  if (t) t.textContent = demo.phase === 'discussion' ? 'Diskusi — klik Lanjut ke Voting' : demo.phase === 'voting' ? 'Voting — pilih 1 pemain' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : '';
   const pl = $('phase-label');
   if (pl) {
-    if (demo.phase === 'reveal') pl.textContent = `Ronde ${demo.round} — Lihat peranmu dulu`;
-    else if (demo.phase === 'event') pl.textContent = `Ronde ${demo.round} — 🎲 Event malam ini`;
+    if (demo.phase === 'event') pl.textContent = `Ronde ${demo.round} — 🎲 Event malam ini`;
   }
   // Sembunyikan kotak demo; fungsi alur menampilkannya lagi setelah renderDemo.
   for (const id of ['event-box', 'discuss-box', 'demo-wait-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
@@ -1186,10 +1281,19 @@ window.__werewolfRoom = {
   roomVisible: () => !$('view-room').classList.contains('hidden'),
   gameVisible: () => !$('view-game').classList.contains('hidden'),
   explainerBuilt: () => !!($('room-roles-list').children.length && $('room-events-list').children.length),
+  clickOwnRoomCard: () => { const c = document.querySelector('.room-card.me.flippable'); if (c) { c.click(); return true; } return false; },
+  clickOtherRoomCard: () => { const c = document.querySelector('.room-card:not(.me)'); if (c) { c.click(); return true; } return false; },
+  ownRoomRevealed: () => roomRevealed,
+  ownRoomFlipped: () => roomFlipped,
+  playVisible: () => !$('btn-play').classList.contains('hidden'),
+  clickPlay: () => $('btn-play').click(),
+  ownRoomRoleText: () => { const b = document.querySelector('.room-card.me .flip-back'); return b ? b.textContent : ''; },
 };
 window.__werewolfDemo = {
   getDemo: () => demo,
   startDemo,
+  render: () => renderDemo(),
+  myCardFlipped: () => myCardFlipped,
   demoPickNight: (id, step) => demoPickNight(id, step || (demo && demo.nightStep)),
   demoCastVote,
   demoWitchHeal, demoWitchPoison, demoWitchSkip,

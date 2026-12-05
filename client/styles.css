@@ -330,3 +330,69 @@ footer code{color:#c4b5fd}
   .modal{padding:66px 10px 16px}
   .modal-card{padding:16px}
 }
+
+/* ---- Header kecil (Lobby / Room / Game) ----
+   Header besar + bulan hanya menonjol di homepage. Begitu masuk lobby,
+   tampil header kecil di pojok kiri atas saja. */
+.mini-header{display:none}
+body.compact header{display:none}
+body.compact .sky .moon{display:none}
+body.compact main{padding-top:58px}
+body.compact .mini-header{
+  position:fixed; top:12px; left:14px; z-index:55;
+  display:flex; align-items:center; gap:7px;
+  font-weight:800; font-size:15px;
+  background:rgba(32,24,56,.88); border:1px solid var(--line);
+  padding:7px 13px 7px 9px; border-radius:999px;
+}
+.mini-header .mini-logo{font-size:17px}
+
+/* ---- Kartu Room saat peran dibagikan: balik kartu (flip) ----
+   Depan kartu "?", belakangnya peran — hanya kartu user sendiri yang
+   bisa dibalik; kartu pemain lain terkunci dan tidak pernah menampilkan
+   peran mereka. Animasi putar seperti membalik koin/kartu. */
+.room-card.dealt{background:transparent; border:0; padding:0; display:block; perspective:700px}
+.room-card.dealt.me .flip-front{outline:2px solid var(--accent2)}
+.room-card.dealt.me{outline:none}
+.room-card .flip-inner{position:relative; width:100%; height:100%; min-height:118px; transition:transform .55s ease; transform-style:preserve-3d}
+.room-card.flipped .flip-inner{transform:rotateY(180deg)}
+.room-card .flip-front,.room-card .flip-back{
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  border-radius:16px; border:1px solid var(--line-soft); background:rgba(255,255,255,.05);
+  padding:14px 8px; min-height:118px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center;
+}
+.room-card .flip-back{position:absolute; inset:0; transform:rotateY(180deg); background:linear-gradient(160deg,#3b0764,#1e1b4b 60%,#312e81); border-color:#a855f7}
+.room-card.ready .flip-front{border-color:var(--green)}
+.room-card.flippable{cursor:pointer}
+.room-card.locked .flip-front{opacity:.85}
+.room-card .rdesc{font-size:12.5px; color:var(--muted); line-height:1.35}
+.role-emoji{font-size:28px}
+
+/* ---- Game: grid pemain yang ringkas (bukan daftar memanjang) ----
+   Kotak pemain: hijau = hidup, merah = mati. Peran menempel di kotak
+   pemain sendiri — ketuk untuk membalik kartu (koin berputar). */
+.game-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0}
+@media (max-width:520px){.game-grid{grid-template-columns:repeat(2,1fr)}}
+.gcard{perspective:700px; min-height:88px}
+.gcard .flip-inner{position:relative; width:100%; height:100%; min-height:88px; transition:transform .5s ease; transform-style:preserve-3d}
+.gcard.flipped .flip-inner{transform:rotateY(180deg)}
+.gfront,.gback{
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  border-radius:14px; border:1px solid var(--line-soft); background:rgba(255,255,255,.05);
+  padding:10px 8px; min-height:88px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; text-align:center;
+}
+.gback{position:absolute; inset:0; transform:rotateY(180deg); background:linear-gradient(160deg,#3b0764,#1e1b4b); border-color:#a855f7}
+.gback b{font-size:16px}
+.gback p{font-size:12.5px; color:#ddd3f5; margin:2px 0}
+.gcard .avatar{width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; color:#fff; background:linear-gradient(180deg,#8b5cf6,#6d28d9)}
+.gcard .gname{font-weight:700; font-size:13.5px; line-height:1.25}
+.gcard .gstatus{font-size:12px; font-weight:700}
+.gcard.alive .gfront{border-color:var(--green); background:rgba(52,211,153,.13)}
+.gcard.alive .gstatus{color:#6ee7b7}
+.gcard.dead .gfront{border-color:var(--red); background:rgba(251,113,133,.12); opacity:.75}
+.gcard.dead .gstatus{color:var(--red-soft)}
+.gcard.dead .gname{text-decoration:line-through}
+.gcard.me{cursor:pointer}
+.gcard.me .gfront{outline:2px solid var(--accent2)}
