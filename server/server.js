@@ -169,7 +169,7 @@ function stateFor(room, me, narr) {
     narrScript: narrScriptFor(room),
     players: [...room.players.values()].map(publicPlayer),
     me: isNarr ? { id: narr.id, name: narr.name, role: null, roleName: 'Narator', roleDesc: 'Pengendali game — klik Lanjut, pilih event, dan bacakan naskah.', alive: true, isHost: true, isNarrator: true, lovers: [], masons: [], wolves: [], witchPotions: null }
-      : me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || me.role === 'minion' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role })) : [], witchPotions: me.role === 'witch' ? me.potions : null } : null,
+      : me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, isNarrator: false, lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || me.role === 'minion' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role })) : [], witchPotions: me.role === 'witch' ? me.potions : null } : null,
     allRoles: isNarr ? [...room.players.values()].map(p => ({ id: p.id, name: p.name, role: p.role, roleName: p.role ? ROLES[p.role].name : null, alive: p.alive })) : null,
     wolfTally: canSeeWolf ? wolfTallyFor(room) : null,
     nightStep: room.nightStep, morning: room.morning, votes: room.phase === 'voting' && room.event === 'kabut' ? null : room.votes, // Kabut Tebal: voting anonim
@@ -235,6 +235,29 @@ function addPlayer(room, ws, name, isHost) {
   const p = { id: uid(), name: String(name || 'Pemain').slice(0, 20), ws, isHost: !!isHost, alive: true, role: null, loverId: null, potions: null, voted: false, protectedBy: null, alphaUsed: false, ready: false };
   room.players.set(p.id, p);
   if (ws) { ws._room = room; ws._playerId = p.id; }
+  return p;
+}
+// Berperan sebagai Narator di Lobby (hanya di fase lobby): host yang
+// tadinya pemain jadi Narator — slot terpisah, bukan pemain, tidak
+// dihitung di slot 6–20, tidak dapat peran — atau sebaliknya, Narator
+// kembali jadi pemain biasa (Room Master lagi).
+function convertToNarrator(room, player) {
+  const narr = { id: uid(), name: player.name, ws: player.ws };
+  room.players.delete(player.id);
+  room.narrator = narr;
+  room.settings.narratorMode = true;
+  const ws = player.ws;
+  if (ws) { ws._playerId = null; ws._narrator = true; ws._narratorId = narr.id; }
+  log(room, `${narr.name} jadi Narator (tidak ikut main).`);
+  return narr;
+}
+function convertToPlayer(room, narr) {
+  const ws = narr.ws;
+  room.narrator = null;
+  room.settings.narratorMode = false;
+  const p = addPlayer(room, ws, narr.name, true);
+  if (ws) { ws._narrator = false; ws._narratorId = null; }
+  log(room, `${p.name} kembali jadi pemain.`);
   return p;
 }
 function buildRoleList(room) {
@@ -788,12 +811,14 @@ function handle(ws, msg, ip) {
     if (!joinAllowed(ip)) return send(ws, { type: 'error', message: 'Terlalu banyak percobaan gagal. Tunggu 1 menit.' });
     const room = rooms.get(String(msg.code || '').toUpperCase());
     if (!room) { recordFailedJoin(ip); return send(ws, { type: 'error', message: 'Kode room tidak ditemukan.' }); }
-    // Reconnect Narator: nama sama, slot Narator masih ada tapi terputus.
-    if (msg.asNarrator && room.narrator && room.narrator.name === msg.name && !room.narrator.ws) {
+    // Reconnect Narator: nama sama dengan Narator room itu dan slot-nya
+    // sedang terputus — tidak perlu centang apa pun, cukup nama + kode.
+    if (room.narrator && room.narrator.name === msg.name && !room.narrator.ws) {
       room.narrator.ws = ws; ws._room = room; ws._narrator = true; ws._narratorId = room.narrator.id;
       log(room, `Narator ${room.narrator.name} reconnect.`);
       return send(ws, stateFor(room, null, room.narrator));
     }
+    if (room.narrator && room.narrator.name === msg.name) return send(ws, { type: 'error', message: 'Nama itu dipakai Narator room ini.' });
     if (msg.asNarrator) return send(ws, { type: 'error', message: 'Slot Narator sudah terisi atau namanya tidak cocok.' });
     if (room.phase !== 'lobby' && room.phase !== 'room') return send(ws, { type: 'error', message: 'Game sudah dimulai.' });
     if (room.players.size >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room penuh.' });
@@ -811,7 +836,16 @@ function handle(ws, msg, ip) {
     const narr = roomN.narrator;
     roomN.lastActivity = now();
     if (msg.type === 'update_settings' && roomN.phase === 'lobby') {
-      roomN.settings = sanitizeSettings(msg.settings); return pushState(roomN);
+      // update_settings tidak boleh mengubah Mode Narator — itu hanya
+      // lewat set_narrator (toggle di Pengaturan Room Master).
+      const prevNarr = roomN.settings.narratorMode;
+      roomN.settings = sanitizeSettings(msg.settings);
+      roomN.settings.narratorMode = prevNarr;
+      return pushState(roomN);
+    }
+    if (msg.type === 'set_narrator' && roomN.phase === 'lobby') {
+      if (msg.on === false) { convertToPlayer(roomN, narr); return pushState(roomN); }
+      return send(ws, { type: 'error', message: 'Kamu sudah jadi Narator.' });
     }
     if (msg.type === 'to_room' && roomN.phase === 'lobby') {
       roomN.phase = 'room'; return pushState(roomN);
@@ -867,7 +901,21 @@ function handle(ws, msg, ip) {
   if (!room || !player) return send(ws, { type: 'error', message: 'Kamu belum masuk room.' });
   room.lastActivity = now();
   if (msg.type === 'update_settings' && player.isHost && room.phase === 'lobby') {
-    room.settings = sanitizeSettings(msg.settings); return pushState(room);
+    // update_settings tidak boleh mengubah Mode Narator — itu hanya
+    // lewat set_narrator (toggle di Pengaturan Room Master).
+    const prevNarr = room.settings.narratorMode;
+    room.settings = sanitizeSettings(msg.settings);
+    room.settings.narratorMode = prevNarr;
+    return pushState(room);
+  }
+  if (msg.type === 'set_narrator' && room.phase === 'lobby') {
+    if (!player.isHost) return send(ws, { type: 'error', message: 'Hanya Room Master yang bisa mengubah Mode Narator.' });
+    if (msg.on === true) {
+      if (room.narrator) return send(ws, { type: 'error', message: 'Slot Narator sudah terisi.' });
+      convertToNarrator(room, player);
+      return pushState(room);
+    }
+    return; // sudah pemain, tidak ada yang diubah
   }
   if (msg.type === 'to_room' && player.isHost && room.phase === 'lobby') {
     // Host selesai atur setting: pindah semua pemain ke Room (ruang tunggu).

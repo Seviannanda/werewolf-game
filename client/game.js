@@ -455,6 +455,9 @@ function showLocalLobby(mode, code, isHost) {
   $('btn-start').textContent = mode === 'demo' ? '▶️ Mulai Demo' : '▶️ Mulai Game';
   renderLobbyPlayers([{ name: myName, isHost: !!isHost, connected: true }]);
   updateNarratorSettingsUI();
+  updateLobbyNarratorCard(null);
+  // Mode Narator tidak ada di demo (demo = main sendiri lawan bot).
+  const ntr = $('narrator-toggle-row'); if (ntr) ntr.classList.toggle('hidden', mode === 'demo');
   // Kalau manual sudah aktif dari lobby sebelumnya, samakan dulu totalnya
   // dengan jumlah pemain lobby ini (Warga mengisi sisa).
   if (settings.manual) normalizeManualCounts(mode === 'demo' ? demoPlayerCount : expectedPlayers);
@@ -516,9 +519,9 @@ function updateLobbyMeta() {
 $('btn-create').onclick = () => {
   myName = $('name').value.trim(); if (!myName) return err('Isi namamu dulu.');
   err('');
-  // Mode Narator dicentang di homepage: pembuat room jadi Narator
-  // (slot terpisah, tidak ikut main).
-  settings.narratorMode = !!($('narrator-mode') && $('narrator-mode').checked);
+  // Selalu mulai sebagai pemain; Mode Narator dipilih nanti di Lobby
+  // (Pengaturan Room Master), bukan di homepage.
+  settings.narratorMode = false;
   // Selalu ke lobby dulu — jangan langsung mulai game.
   if (!window.WS_URL) { showLocalLobby('multi-offline', null, true); return; }
   showLocalLobby('multi', null, true);
@@ -529,15 +532,14 @@ $('btn-join').onclick = () => {
   myName = $('name').value.trim(); const code = $('code').value.trim().toUpperCase();
   if (!myName || !code) return err('Isi nama dan kode room.');
   err('');
-  // Centang Mode Narator + Gabung = reconnect sebagai Narator
-  // (nama harus sama dengan Narator room itu).
-  const asNarrator = !!($('narrator-mode') && $('narrator-mode').checked);
+  // Gabung selalu sebagai pemain. Narator yang terputus reconnect otomatis
+  // di server kalau namanya sama dengan Narator room itu (tanpa centang).
   if (!window.WS_URL) { showLocalLobby('multi-offline', code, false); return; }
   showLocalLobby('multi', code, false);
   ws = connect();
-  if (ws) ws.onopen = () => send({ type: 'join_room', name: myName, code, asNarrator });
+  if (ws) ws.onopen = () => send({ type: 'join_room', name: myName, code });
 };
-$('btn-demo').onclick = () => { myName = $('name').value.trim() || 'Kamu'; err(''); showLocalLobby('demo', null, true); };
+$('btn-demo').onclick = () => { myName = $('name').value.trim() || 'Kamu'; err(''); settings.narratorMode = false; showLocalLobby('demo', null, true); };
 
 // ---- Lobby ----
 function renderTimers() {
@@ -623,7 +625,41 @@ function updateNarratorSettingsUI() {
   if (box) box.classList.toggle('hidden', !settings.narratorMode);
   const sel = $('event-mode');
   if (sel) sel.value = settings.eventMode || 'random';
+  const t = $('narrator-toggle');
+  if (t) t.checked = !!settings.narratorMode;
 }
+// Kartu Narator di Lobby (di bawah daftar pemain): tampil kalau ada
+// Narator di room ini — dari state server, atau dari setting lokal saat
+// server belum aktif (multi-offline).
+function updateLobbyNarratorCard(s) {
+  const card = $('lobby-narrator-card'); if (!card) return;
+  const narr = s ? s.narrator : (settings.narratorMode ? { name: myName } : null);
+  if (narr) {
+    card.classList.remove('hidden');
+    card.innerHTML = `🎙️ <b>Narator: ${narr.name}</b> — tidak ikut main, dia yang klik Lanjut &amp; pilih event.`;
+  } else card.classList.add('hidden');
+}
+// Toggle "Berperan sebagai Narator" di Pengaturan Room Master.
+// Multiplayer: kirim set_narrator ke server — server yang mengubah host
+// jadi Narator (slot terpisah) atau sebaliknya, lalu state baru dikirim
+// balik ke semua pemain. Offline: hanya ubah setting lokal.
+function onNarratorToggle(on) {
+  on = !!on;
+  if (lobbyMode === 'multi') {
+    if (ws && ws.readyState === 1) { send({ type: 'set_narrator', on }); return; }
+    // Belum terhubung ke server: kembalikan checkbox ke state terakhir.
+    const t = $('narrator-toggle'); if (t) t.checked = !!settings.narratorMode;
+    err('Menghubungkan ke server… coba lagi sebentar lagi.');
+    return;
+  }
+  settings.narratorMode = on;
+  updateNarratorSettingsUI();
+  updateLobbyNarratorCard(null);
+  if (lobbyMode === 'multi-offline') renderLobbyPlayers(on ? [] : [{ name: myName, isHost: true, connected: true }]);
+  updateLobbyMeta();
+}
+const narrToggle = $('narrator-toggle');
+if (narrToggle) narrToggle.onchange = () => onNarratorToggle(narrToggle.checked);
 $('timer-preset').onchange = e => {
   const p = TIMER_PRESETS[e.target.value]; if (!p) return;
   settings.timers = { ...p }; renderTimers(); updateLobbyMeta();
@@ -908,6 +944,7 @@ function onServer(s) {
     $('host-controls').classList.toggle('hidden', !isHost);
     $('lobby-note').textContent = isHost ? (isNarrator ? 'Kamu Narator. Atur peran, timer & event, lalu mulai.' : 'Kamu Room Master. Atur peran & timer, lalu mulai.') : 'Menunggu host memulai…';
     if (isHost) { renderTimers(); renderRoleManual(); updateNarratorSettingsUI(); }
+    updateLobbyNarratorCard(s);
     updateLobbyMeta();
     return;
   }
@@ -2218,8 +2255,15 @@ window.__werewolfDemo = {
   nightConfirmVisible: () => !$('night-confirm').classList.contains('hidden'),
   nightPickedText: () => $('night-picked-text').textContent,
   clickNightTarget: id => { const b = document.querySelector(`#night-targets button[data-id="${id}"]`); if (b) { b.click(); return true; } return false; },
-  narratorCheckboxExists: () => !!$('narrator-mode'),
-  setNarratorMode: v => { settings.narratorMode = !!v; updateNarratorSettingsUI(); return settings.narratorMode; },
+  narratorCheckboxExists: () => !!$('narrator-mode'), // checkbox homepage sudah dihapus — harus false
+  lobbyNarratorToggleExists: () => !!$('narrator-toggle'),
+  lobbyNarratorToggleLabel: () => { const r = $('narrator-toggle-row'); return r ? r.textContent : ''; },
+  lobbyNarratorToggleChecked: () => { const t = $('narrator-toggle'); return !!(t && t.checked); },
+  lobbyNarratorToggleRowHidden: () => { const r = $('narrator-toggle-row'); return !!(r && r.classList.contains('hidden')); },
+  lobbyNarratorCardVisible: () => { const c = $('lobby-narrator-card'); return !!(c && !c.classList.contains('hidden')); },
+  lobbyNarratorCardText: () => { const c = $('lobby-narrator-card'); return c ? c.textContent : ''; },
+  lobbyPlayersCount: () => document.querySelectorAll('#player-list li').length,
+  setNarratorMode: v => { const t = $('narrator-toggle'); if (!t) return false; t.checked = !!v; t.dispatchEvent(new window.Event('change')); return settings.narratorMode; },
   narratorSettingsVisible: () => !$('narrator-settings').classList.contains('hidden'),
   eventModeValue: () => $('event-mode') && $('event-mode').value,
   setEventMode: v => { settings.eventMode = v; const s = $('event-mode'); if (s) s.value = v; return settings.eventMode; },

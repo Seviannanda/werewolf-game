@@ -59,8 +59,9 @@ werewolf-game/
   menang; kalau semua serigala sudah vote langsung dihitung, kalau
   timer habis dihitung vote yang sudah masuk. Seri = tidak ada korban,
   kecuali Mode Narator aktif — Narator yang memilih di antara yang seri.
-- **Mode Narator (slot terpisah)**: di homepage, centang
-  "🎙️ Mode Narator" sebelum Buat Room — pembuat room jadi Narator,
+- **Mode Narator (slot terpisah)**: di Lobby (⚙️ Pengaturan Room
+  Master), centang "🎙️ Mode Narator — Berperan sebagai Narator" —
+  pembuat room jadi Narator,
   bukan pemain: tidak dihitung di slot 6–20, tidak dapat peran, tidak
   bisa mati / vote. Narator melihat dashboard semua peran, tally vote
   pack, dan tally voting siang. Narator yang klik tombol **▶ Lanjut**

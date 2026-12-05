@@ -27,7 +27,6 @@
     <h2>🌙 Mulai main</h2>
     <p>Buat room, bagi kode ke temanmu, dan cari tahu siapa Werewolf-nya sebelum desa habis.</p>
     <label>Namamu <input id="name" maxlength="20" placeholder="cth: Nanda" autocomplete="off"></label>
-    <label class="narr-check"><input type="checkbox" id="narrator-mode"> 🎙️ Mode Narator — aku jadi Narator (tidak ikut main, aku yang klik Lanjut &amp; pilih event)</label>
     <div class="row">
       <button id="btn-create" class="primary">🐺 Buat Room</button>
       <button id="btn-demo" class="ghost">🤖 Mode Demo (lawan bot)</button>
@@ -49,8 +48,11 @@
     <div class="code-box"><span id="room-code"></span><button id="btn-copy" class="ghost small">📋 Salin kode</button></div>
     <ul id="player-list"></ul>
     <p id="lobby-count-line" class="hint"></p>
+    <div id="lobby-narrator-card" class="narrator-card hidden"></div>
     <div id="host-controls">
       <h3>⚙️ Pengaturan Room Master</h3>
+      <label id="narrator-toggle-row" class="narr-check"><input type="checkbox" id="narrator-toggle"> 🎙️ Mode Narator — Berperan sebagai Narator (tidak ikut main, aku yang klik Lanjut &amp; pilih event)</label>
+      <p class="hint">Kalau dicentang, kamu jadi Narator: tidak dihitung di slot pemain, tidak dapat peran, dan kamu yang klik Lanjut &amp; pilih event.</p>
       <label>Jumlah pemain (rencana) — pilih 6–20, atau Custom untuk ketik sendiri
         <select id="lobby-count">
           <option value="6">6 pemain</option>
