@@ -36,6 +36,28 @@ function setPhaseBg(phase) {
   document.body.classList.toggle('phase-day', day);
   document.body.classList.toggle('phase-night', !day);
 }
+// Anime.js (di-vendor lokal di client/vendor/anime.min.js, MIT, tanpa CDN).
+// Semua pemakaian dibungkus guard — kalau library gagal dimuat, animasi
+// CSS yang sudah ada tetap jalan dan game tidak rusak.
+function hasAnime() { return typeof window !== 'undefined' && typeof window.anime === 'function'; }
+function animateIn(el, opts) {
+  if (!el || !hasAnime()) return false;
+  try {
+    window.anime(Object.assign({ targets: el, opacity: [0, 1], translateY: [10, 0], duration: 450, easing: 'easeOutQuad' }, opts || {}));
+    return true;
+  } catch (_) { return false; }
+}
+// Stagger masuk kartu saat bagi peran di Room. Menggantikan class CSS
+// 'dealing' kalau Anime.js ada; kalau tidak ada, CSS yang dipakai.
+function animateDealStagger() {
+  if (!hasAnime()) return false;
+  try {
+    const cards = document.querySelectorAll('#room-grid .room-card');
+    if (!cards.length) return false;
+    window.anime({ targets: cards, opacity: [0, 1], translateY: [-14, 0], rotate: [-6, 0], scale: [0.85, 1], duration: 450, delay: window.anime.stagger(120), easing: 'easeOutQuad' });
+    return true;
+  } catch (_) { return false; }
+}
 // Chat bubble: drawer yang bisa dibuka/tutup, halaman game tetap ringkas.
 function updateChatBadge() {
   const b = $('chat-badge'); if (!b) return;
@@ -605,6 +627,9 @@ function playDealAnimation(done) {
   const ds = $('deal-status');
   ds.classList.remove('hidden'); ds.textContent = '🎴 Membagikan peran…';
   const grid = $('room-grid');
+  // Anime.js (lokal): stagger masuk kartu. Kalau library tidak ada,
+  // pakai class CSS 'dealing' seperti sebelumnya.
+  const useAnime = animateDealStagger();
   roomPlayers.forEach((p, i) => {
     setTimeout(() => {
       if (roomGen !== gen) return;
@@ -612,7 +637,7 @@ function playDealAnimation(done) {
       if (!card) return;
       const av = card.querySelector('.avatar');
       if (av) av.textContent = '❓';
-      card.classList.add('dealing');
+      if (!useAnime) card.classList.add('dealing');
     }, i * 120);
   });
   setTimeout(() => {
@@ -789,6 +814,59 @@ function renderNightTurn(s, myTurn) {
   }
 }
 
+// Baris info ATAS yang konsisten di semua fase: kiri Pesan terakhir,
+// kanan Event — selalu bersebelahan di #info-pair, tidak pernah menumpuk
+// atas-bawah. Kartu Event SELALU tampil (bukan cuma di fase event):
+// kalau ada event malam ini, isinya event itu; kalau tidak ada, isinya
+// "Tidak ada event malam ini." — supaya pasangan tetap seimbang.
+// Tombol Lanjut di kartu Event hanya tampil di fase event demo, di
+// sanalah user harus klik untuk mulai malam.
+function renderInfoPair(s) {
+  const pair = $('info-pair'); if (!pair) return;
+  const evBox = $('event-box'); if (!evBox) return;
+  const ev = s.event || s.eventName || (demo && demo.event) || null;
+  if (ev && EVENTS[ev]) {
+    $('event-title').textContent = '🎲 Event Malam Ini: ' + EVENTS[ev].split(' — ')[0];
+    $('event-text').textContent = EVENTS[ev];
+  } else if (ev) {
+    $('event-title').textContent = '🎲 Event Malam Ini';
+    $('event-text').textContent = String(ev);
+  } else {
+    $('event-title').textContent = '🎲 Event Malam Ini';
+    $('event-text').textContent = 'Tidak ada event malam ini.';
+  }
+  evBox.classList.remove('hidden');
+  const evBtn = $('btn-event-next');
+  if (evBtn) evBtn.classList.toggle('hidden', !(demo && demo.phase === 'event'));
+}
+// Kartu pesan fase saat ini (multiplayer): satu kartu di bawah info-pair
+// yang menjelaskan apa yang sedang dimulai — isinya berubah tiap fase.
+// Di demo, kartu ini adalah kartu tunggu (demoShowWait) dengan tombol
+// Lanjut; di multiplayer hanya status, tanpa tombol.
+function renderPhaseMsgMulti(s, me, myTurn) {
+  const pm = $('phase-msg'); if (!pm) return;
+  const pmt = $('demo-wait-title'), pmd = $('demo-wait-desc'), pmb = $('btn-demo-wait-next');
+  const setPM = (title, desc) => {
+    if (!title) { pm.classList.add('hidden'); return; }
+    pm.classList.remove('hidden');
+    if (pmt) pmt.textContent = title;
+    if (pmd) pmd.textContent = desc;
+    if (pmb) pmb.classList.add('hidden');
+  };
+  if (s.phase === 'ended') setPM(null);
+  else if (s.phase === 'night') {
+    if (me && !me.alive) setPM('Kamu sudah mati — mode penonton', 'Kamu sekarang penonton. Pemain lain sedang beraksi malam ini.');
+    else if (myTurn) setPM('🌙 Malam — giliranmu', 'Pilih aksimu di kartu giliran di bawah.');
+    else setPM('🌙 Malam — tunggu giliranmu', 'Peran lain sedang beraksi dalam gelap…');
+  }
+  else if (s.phase === 'morning') setPM(`🌅 Pagi Hari — Ronde ${s.round}`, 'Lihat hasil semalam di Pesan terakhir.');
+  else if (s.phase === 'discussion') setPM(`💬 Diskusi — Ronde ${s.round}`, 'Baca chat, lalu lanjut ke voting.');
+  else if (s.phase === 'voting') setPM(`🗳️ Voting — Ronde ${s.round}`, 'Pilih 1 pemain atau Abstain, lalu kunci votemu.');
+  else if (s.phase === 'tally') setPM('📊 Hasil voting', 'Suara sedang dihitung.');
+  else if (s.phase === 'event') setPM('🎲 Event malam ini', 'Baca kartu Event di atas.');
+  else setPM(null);
+}
+
 // ---- Render game ----
 let timerInt = null;
 let myCardFlipped = false; // kotak pemain sendiri sedang menampilkan peran (bukan nama)
@@ -796,11 +874,11 @@ function renderGame(s) {
   // Pill Ronde sudah ada di slim-header atas (setTopPhase) — pill kedua di
   // dalam kartu game dihapus supaya tidak double.
   setPhaseBg(s.phase);
-  const eb = $('event-banner');
-  // Banner event atas disembunyikan saat fase 'event' demo — di fase itu
-  // kartu Event sudah tampil di pasangan kanan (info-pair) dengan tombol
-  // Lanjut, jadi banner di atas hanya akan jadi duplikat ketiga.
-  if (s.event && s.phase !== 'lobby' && s.phase !== 'event') { eb.classList.remove('hidden'); eb.textContent = '🎲 Event: ' + (EVENTS[s.event] || s.eventName || s.event); } else eb.classList.add('hidden');
+  // Baris info ATAS yang konsisten di semua fase: kiri Pesan terakhir,
+  // kanan Event — selalu bersebelahan (info-pair). Banner oranye Event
+  // terpisah di atas sudah dihapus (duplikat), jadi tidak ada lagi
+  // tampilan yang balik menumpuk atas-bawah di fase malam.
+  renderInfoPair(s);
   // Timer hitung mundur (dari server) + progress bar kartu giliran malam.
   clearInterval(timerInt);
   const tick = () => {
@@ -901,6 +979,9 @@ function renderWitchMulti(s, me) {
     const dogTxt = s.morning.dogReveal ? ` 🐕 Anjing menggonggong: ${s.morning.dogReveal.name} ternyata ${s.morning.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.` : '';
     const lm = $('last-msg-text'); if (lm) lm.textContent = `🌅 Pagi Ronde ${s.round}: ${deathsTxt}${dogTxt}`;
   }
+  // Multiplayer: kartu #phase-msg di bawah info-pair. Di demo, kartu ini
+  // diisi oleh demoShowWait (dan tidak disentuh di sini).
+  if (!demo) renderPhaseMsgMulti(s, me, myTurn);
   // Voting — TIDAK wajib. User memilih target (atau Abstain), lalu
   // mengunci dengan tombol "Kunci Vote"; "Batalkan" mengosongkan pilihan.
   // Vote baru terkirim saat dikunci; belum dikunci = belum vote.
@@ -1001,6 +1082,7 @@ function renderWitchMulti(s, me) {
     $('win-text').textContent = s.winText || 'Game selesai';
     $('all-roles').innerHTML = s.players.map(p => `<li><span>${p.name}</span><span>${ROLES[p.role] || p.role || '?'}</span></li>`).join('');
     $('btn-again').classList.toggle('hidden', !(me && me.isHost));
+    animateIn(end, { duration: 600, scale: [0.96, 1] });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
@@ -1078,17 +1160,27 @@ function renderDemo() {
   if (demo.phase === 'event') setTopPhase(`Ronde ${demo.round} • 🎲 Event`);
   renderSeerBox(); updateChatBadge();
   // Sembunyikan kotak demo; fungsi alur menampilkannya lagi setelah renderDemo.
-  for (const id of ['event-box', 'discuss-box', 'demo-wait-box', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
+  // Kartu Event TIDAK disembunyikan di sini — renderInfoPair menjaganya
+  // tetap tampil di pasangan kanan (info-pair) di semua fase.
+  for (const id of ['discuss-box', 'phase-msg', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
   if (demo.phase === 'night' && demo.nightStep === 'witch' && demo.me.alive && demo.me.role === 'witch') demoRenderWitchUI();
   if (demo.phase === 'night' && demo.nightStep === 'werewolf' && demo.me.alive && DEMO_WOLF_ROLES.includes(demo.me.role)) demoFilterWolfButtons();
   if (demo.phase === 'night' && demo.nightStep === 'cupid' && demo.me.alive && demo.me.role === 'cupid') demoMarkCupidPicks();
 }
+// Kartu pesan fase saat ini (#phase-msg): satu kartu di bawah info-pair
+// yang menjelaskan apa yang sedang dimulai — giliran malam, hasil pagi,
+// mode penonton, mulai diskusi, dst. Di demo, kartu ini menunggu klik
+// Lanjut; isinya berubah otomatis tiap ronde/fase.
 function demoShowWait(title, desc, onNext, btnLabel) {
   $('demo-wait-title').textContent = title;
   $('demo-wait-desc').textContent = desc;
-  $('demo-wait-box').classList.remove('hidden');
-  $('btn-demo-wait-next').textContent = btnLabel || 'Lanjut';
-  $('btn-demo-wait-next').onclick = () => { if (!demo) return; onNext(); };
+  const pm = $('phase-msg');
+  pm.classList.remove('hidden');
+  const btn = $('btn-demo-wait-next');
+  btn.classList.remove('hidden');
+  btn.textContent = btnLabel || 'Lanjut';
+  btn.onclick = () => { if (!demo) return; onNext(); };
+  animateIn(pm);
 }
 // Pesan terakhir (event + hasil pagi + hasil voting) tetap terlihat di
 // layar game, supaya user bisa baca ulang kalau tadi terlewat.
@@ -1732,7 +1824,8 @@ window.__werewolfDemo = {
   skipTurn: () => { const b = $('btn-turn-skip'); if (b && !b.classList.contains('hidden')) { b.click(); return true; } return false; },
   lastMsg: () => demo && demo.lastMsg,
   lastMsgText: () => $('last-msg-text').textContent,
-  morningWaitVisible: () => !$('demo-wait-box').classList.contains('hidden'),
+  morningWaitVisible: () => !$('phase-msg').classList.contains('hidden'),
+  testShowWait: (t, d) => demoShowWait(t, d, () => {}),
   waitBtnText: () => $('btn-demo-wait-next').textContent,
   abstainVisible: () => !$('btn-abstain').closest('#vote-box').classList.contains('hidden'),
   clickAbstain: () => $('btn-abstain').click(),
@@ -1754,7 +1847,15 @@ window.__werewolfDemo = {
   infoPairDisplay: () => getComputedStyle($('info-pair')).display,
   infoPairDirection: () => getComputedStyle($('info-pair')).display === 'flex' ? getComputedStyle($('info-pair')).flexDirection : '',
   eventBoxHidden: () => $('event-box').classList.contains('hidden'),
-  eventBannerHidden: () => $('event-banner').classList.contains('hidden'),
+  eventBannerHidden: () => !document.getElementById('event-banner'), // banner oranye terpisah sudah dihapus — tidak ada lagi elemennya
+  phaseMsgVisible: () => !$('phase-msg').classList.contains('hidden'),
+  phaseMsgTitle: () => $('demo-wait-title').textContent,
+  phaseMsgText: () => $('demo-wait-desc').textContent,
+  phaseMsgAfterInfoPair: () => { const vg = $('view-game'); const kids = [...vg.children]; return kids.indexOf($('phase-msg')) === kids.indexOf($('info-pair')) + 1; },
+  eventBoxTitle: () => $('event-title').textContent,
+  eventBoxText: () => $('event-text').textContent,
+  animeLoaded: () => typeof window.anime === 'function',
+  animeVersion: () => (window.anime && window.anime.version) || '',
   chatBadgeText: () => $('chat-badge').textContent,
   chatBadgeHidden: () => $('chat-badge').classList.contains('hidden'),
   phaseBgClass: () => document.body.className,

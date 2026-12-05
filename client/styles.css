@@ -227,12 +227,12 @@ li.dead span:first-child{text-decoration:line-through}
   background:linear-gradient(180deg,#4a2f07,#3a2505); border:1px solid #d97706;
   border-radius:14px; padding:12px 14px; margin:10px 0; font-weight:600; color:#fde68a;
 }
-#event-box,#discuss-box,#demo-wait-box{
+#event-box,#discuss-box,#phase-msg{
   background:linear-gradient(180deg,#2e1a5e,#241547);
   border:1px solid #7c5cff; border-radius:16px; padding:16px; margin:12px 0;
 }
-#event-box h3,#discuss-box h3,#demo-wait-box h3{margin-top:0}
-#event-box button,#discuss-box button,#demo-wait-box button{width:100%; margin-top:8px}
+#event-box h3,#discuss-box h3,#phase-msg h3{margin-top:0}
+#event-box button,#discuss-box button,#phase-msg button{width:100%; margin-top:8px}
 .role{
   background:linear-gradient(160deg,#3b0764,#1e1b4b 60%,#312e81);
   border:1px solid #a855f7; border-radius:18px; padding:16px; margin:12px 0;

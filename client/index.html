@@ -138,7 +138,21 @@
     <!-- Hasil akhir PALING ATAS: banner pemenang tampil pertama, bukan di
          bawah chat/log. Warna + ikon beda untuk tiap jenis kemenangan. -->
     <div id="end-box" class="end-banner hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
-    <div id="event-banner" class="event hidden"></div>
+    <!-- Baris info ATAS yang konsisten di semua fase: kiri Pesan terakhir,
+         kanan Event — selalu bersebelahan, tidak pernah menumpuk
+         atas-bawah. Di bawah pasangan ini ada kartu #phase-msg (pesan fase
+         yang sedang dimulai). Banner oranye Event terpisah di atas sudah
+         dihapus — isinya sudah ada di kartu Event kanan ini. -->
+    <div id="info-pair" class="info-pair">
+      <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
+      <div id="event-box"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
+    </div>
+    <!-- Kartu pesan fase saat ini (#phase-msg): satu kartu tepat di bawah
+         info-pair yang menjelaskan apa yang sedang dimulai — giliran
+         malam, hasil pagi, mode penonton, mulai diskusi, dst. Isinya
+         berubah otomatis tiap ronde/fase. Di demo, kartu ini menunggu
+         klik Lanjut; di multiplayer hanya menampilkan status. -->
+    <div id="phase-msg" class="phase-msg hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <!-- Kartu giliran malam: tiap peran tampil satu per satu dengan judul,
          kalimat suasana, dan progress bar / timer — bukan layar tunggu statis. -->
     <div id="night-turn" class="turn-card hidden">
@@ -155,11 +169,6 @@
     <!-- Transisi fajar: 10 detik dengan hitung mundur + tombol Lanjut,
          supaya user sempat membaca siapa yang mati semalam. -->
     <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p><div class="turn-progress"><div id="dawn-bar"></div></div><p id="dawn-count" class="dawn-count"></p><button id="btn-dawn-next" class="primary">Lanjut</button></div>
-    <div id="info-pair" class="info-pair">
-      <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
-      <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
-    </div>
-    <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
     <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
     <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
@@ -212,6 +221,7 @@
     </div>
   </div>
 <script src="config.js"></script>
+<script src="vendor/anime.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
