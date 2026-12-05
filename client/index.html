@@ -134,7 +134,7 @@
 
   <!-- GAME -->
   <section id="view-game" class="card hidden">
-    <div class="topbar"><span id="phase-label"></span><span id="timer"></span></div>
+    <div class="topbar"><span id="timer"></span></div>
     <!-- Hasil akhir PALING ATAS: banner pemenang tampil pertama, bukan di
          bawah chat/log. Warna + ikon beda untuk tiap jenis kemenangan. -->
     <div id="end-box" class="end-banner hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
@@ -160,13 +160,20 @@
     <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
     <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
-    <div id="morning-box" class="hidden"><h3>🌅 Pagi hari</h3><div id="morning-text"></div></div>
     <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
+    <div id="seer-box" class="seer-box hidden"><h3>🔮 Hasil terawangan</h3><div id="seer-results"></div><p class="hint">Hanya kamu (Peramal) yang bisa melihat ini. Ketuk kotak pemain yang sudah dicek untuk membalik kartunya dan melihat perannya.</p></div>
     <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
-    <div id="chat-box"><h3>💬 Chat (teks saja)</h3><div id="chat-log"></div><div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div></div>
     <p id="game-err" class="err"></p>
   </section>
 </main>
+  <!-- CHAT BUBBLE: chat tidak lagi memanjangkan halaman game. Tombol gelembung
+       di kanan bawah membuka drawer dengan seluruh chat + input. -->
+  <button id="btn-chat-fab" class="chat-fab hidden" aria-label="Buka chat">💬<span id="chat-badge" class="chat-badge hidden">0</span></button>
+  <div id="chat-drawer" class="chat-drawer hidden" role="dialog" aria-label="Chat game">
+    <div class="chat-drawer-head"><h3>💬 Chat (teks saja)</h3><button id="btn-chat-close" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
+    <div id="chat-log"></div>
+    <div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div>
+  </div>
   <!-- HELP MODAL: semua info game ada di sini, homepage tetap simpel -->
   <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal-card">

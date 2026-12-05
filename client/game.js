@@ -23,15 +23,62 @@ const EVENTS = {
   sunyi: 'Malam Sunyi — Werewolf istirahat.',
 };
 let ws = null, state = null, myName = '', demo = null;
+let chatSeen = 0, chatOpen = false;
+let seerChecks = {}; // id pemain -> {name, isWolf, roleName} — hanya Peramal yang melihat ini
+let seerFlipped = new Set();
 let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
 
 function setTopPhase(t) { const el = $('tb-phase'); if (el) el.textContent = t || ''; }
+// Warna background mengikuti fase, transisi halus 1 detik di CSS:
+// malam = biru gelap, pagi/diskusi/voting/akhir = oranye hangat.
+function setPhaseBg(phase) {
+  const day = ['morning', 'discussion', 'voting', 'tally', 'ended'].includes(phase);
+  document.body.classList.toggle('phase-day', day);
+  document.body.classList.toggle('phase-night', !day);
+}
+// Chat bubble: drawer yang bisa dibuka/tutup, halaman game tetap ringkas.
+function updateChatBadge() {
+  const b = $('chat-badge'); if (!b) return;
+  const total = document.querySelectorAll('#chat-log div').length;
+  if (chatOpen) { chatSeen = total; b.classList.add('hidden'); return; }
+  const un = total - chatSeen;
+  b.textContent = un > 99 ? '99+' : String(un);
+  b.classList.toggle('hidden', un <= 0);
+}
+function openChatDrawer() {
+  chatOpen = true;
+  const d = $('chat-drawer'); if (d) d.classList.remove('hidden');
+  const b = $('chat-badge'); if (b) b.classList.add('hidden');
+  chatSeen = document.querySelectorAll('#chat-log div').length;
+  const inp = $('chat-in'); if (inp) inp.focus();
+}
+function closeChatDrawer() {
+  chatOpen = false;
+  const d = $('chat-drawer'); if (d) d.classList.add('hidden');
+  updateChatBadge();
+}
+const chatFab = $('btn-chat-fab');
+if (chatFab) chatFab.onclick = () => { chatOpen ? closeChatDrawer() : openChatDrawer(); };
+const chatCloseBtn = $('btn-chat-close');
+if (chatCloseBtn) chatCloseBtn.onclick = closeChatDrawer();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && chatOpen) closeChatDrawer(); });
+// Hasil terawangan Peramal (persisten, hanya Peramal yang melihat).
+function renderSeerBox() {
+  const box = $('seer-box'); if (!box) return;
+  const entries = Object.values(seerChecks);
+  if (!entries.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  $('seer-results').innerHTML = entries.map(e => `<div class="seer-line">🔮 <b>${e.name}</b> — ${e.roleName || (e.isWolf ? 'Werewolf' : 'Bukan Werewolf')}</div>`).join('');
+}
 function show(id) {
   for (const v of ['view-home', 'view-lobby', 'view-room', 'view-game']) $(v).classList.toggle('hidden', v !== id);
   // Header besar + bulan hanya menonjol di homepage. Begitu masuk Lobby /
   // Room / Game, tampil bar atas ramping yang tetap di tengah atas
   // (bukan di pojok kiri saja) supaya bagian atas tidak terasa sepi.
   document.body.classList.toggle('compact', id !== 'view-home');
+  setPhaseBg('night');
+  const fab = $('btn-chat-fab'); if (fab) fab.classList.toggle('hidden', id !== 'view-game');
+  closeChatDrawer();
   setTopPhase(id === 'view-lobby' ? '🏠 Lobby' : id === 'view-room' ? '🚪 Room' : '');
 }
 function err(msg) { const e = $('home-err'); if (e) e.textContent = msg || ''; const g = $('game-err'); if (g) g.textContent = msg || ''; }
@@ -608,7 +655,14 @@ $('btn-copy-2').onclick = () => { navigator.clipboard?.writeText($('room-code-2'
 
 function onServer(s) {
   if (s.type === 'error') return err(s.message);
-  if (s.type === 'seer_result') { alert(`Hasil cek Peramal: ${s.result.name} — ${s.result.isWolf ? 'WEREWOLF' : 'bukan Werewolf'}`); return; }
+  if (s.type === 'seer_result') {
+    // Multiplayer: server hanya mengirim isWolf (bukan peran persis).
+    // Simpan supaya Peramal bisa membukanya lagi sepanjang ronde.
+    const r = s.result || {};
+    seerChecks[r.id] = { name: r.name, isWolf: !!r.isWolf, roleName: r.isWolf ? 'Werewolf' : 'Bukan Werewolf' };
+    renderSeerBox(); renderGame(state);
+    return;
+  }
   if (s.type !== 'state') return;
   state = s; err('');
   if (s.phase === 'lobby') {
@@ -739,7 +793,9 @@ function renderNightTurn(s, myTurn) {
 let timerInt = null;
 let myCardFlipped = false; // kotak pemain sendiri sedang menampilkan peran (bukan nama)
 function renderGame(s) {
-  $('phase-label').textContent = `Ronde ${s.round} — ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`;
+  // Pill Ronde sudah ada di slim-header atas (setTopPhase) — pill kedua di
+  // dalam kartu game dihapus supaya tidak double.
+  setPhaseBg(s.phase);
   const eb = $('event-banner');
   if (s.event && s.phase !== 'lobby') { eb.classList.remove('hidden'); eb.textContent = '🎲 Event: ' + (EVENTS[s.event] || s.eventName || s.event); } else eb.classList.add('hidden');
   // Timer hitung mundur (dari server) + progress bar kartu giliran malam.
@@ -778,6 +834,9 @@ function renderGame(s) {
   renderNightTurn(s, myTurn);
   setTopPhase(`Ronde ${s.round} • ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`);
   if (myTurn) {
+    // Witch multiplayer: dua kotak terpisah (Heal / Racun) — lihat renderWitchMulti.
+    if (s.nightStep === 'witch' && !demo) { renderWitchMulti(s, me); }
+    else {
     const labels = { werewolf: ['Pilih korban', 'Pilih 1 pemain untuk diserang malam ini.'], seer: ['Cek 1 pemain', 'Pilih pemain yang mau dicek.'], doctor: ['Lindungi 1 pemain', 'Pilih pemain yang dilindungi malam ini.'], witch: ['Pakai ramuan?', 'Centang heal untuk selamatkan korban, atau pilih target racun.'], cupid: ['Jodohkan 2 pemain', 'Pilih 2 pemain jadi sepasang kekasih.'], alpha: ['Ubah 1 warga?', 'Sekali saja: pilih warga untuk diubah jadi Werewolf, atau lewati.'] };
     $('night-title').textContent = labels[s.nightStep][0]; $('night-desc').textContent = labels[s.nightStep][1];
     const alive = s.players.filter(p => p.alive && p.id !== me.id);
@@ -785,20 +844,60 @@ function renderGame(s) {
     $('night-targets').querySelectorAll('button').forEach(b => b.onclick = () => {
       if (demo) { demoPickNight(b.dataset.id, s.nightStep); return; }
       if (s.nightStep === 'werewolf') send({ type: 'night_action', targetId: b.dataset.id || undefined, targetIds: b.dataset.id ? [b.dataset.id] : [] });
-      else if (s.nightStep === 'witch') send({ type: 'night_action', heal: true });
       else send({ type: 'night_action', targetId: b.dataset.id || undefined });
       nb.classList.add('hidden');
     });
+    }
   }
-  // Pagi.
-  const mb = $('morning-box');
+// Witch multiplayer: DUA kotak terpisah dengan pemisah — Heal (Penyembuh)
+// di atas, Racun di bawah. Masing-masing sekali pakai per game; keduanya
+// boleh dipakai di malam yang sama. Server sudah menerima heal + poisonId
+// dalam satu pesan, jadi tidak ada perubahan server.
+let witchPending = { heal: false, poisonId: null };
+function renderWitchMulti(s, me) {
+  const nb = $('night-box');
+  $('night-title').textContent = 'Witch — pakai ramuan?';
+  $('night-desc').textContent = 'Dua kotak terpisah di bawah: Heal untuk korban malam ini, Racun untuk 1 pemain lain. Masing-masing sekali pakai per game — kamu boleh pakai keduanya malam ini, atau lewati.';
+  const pots = me.witchPotions || { heal: 0, poison: 0 };
+  const box = $('night-targets');
+  box.classList.add('witch-mode');
+  witchPending = { heal: false, poisonId: null };
+  const alive = s.players.filter(p => p.alive && p.id !== me.id);
+  box.innerHTML = `
+    <div class="witch-section"><h4>💚 Heal — Penyembuh <span class="witch-count">${pots.heal > 0 ? 'tersisa 1×' : 'habis'}</span></h4>
+    <p class="hint">Selamatkan korban Werewolf malam ini.</p>
+    <button data-witch-heal ${pots.heal <= 0 ? 'disabled' : ''}>💚 Heal korban malam ini</button>
+    <p class="witch-state" id="witch-heal-state">${pots.heal <= 0 ? 'Ramuan heal sudah habis.' : 'Belum dipakai.'}</p></div>
+    <hr class="witch-sep">
+    <div class="witch-section"><h4>☠️ Racun <span class="witch-count">${pots.poison > 0 ? 'tersisa 1×' : 'habis'}</span></h4>
+    <p class="hint">Bunuh 1 pemain lain malam ini.</p>
+    <div class="witch-poison-grid">${alive.map(p => `<button data-witch-poison="${p.id}" ${pots.poison <= 0 ? 'disabled' : ''}>${p.name}</button>`).join('')}</div>
+    <p class="witch-state" id="witch-poison-state">${pots.poison <= 0 ? 'Ramuan racun sudah habis.' : 'Belum dipakai.'}</p></div>
+    <div class="row"><button id="btn-witch-done" class="primary full">✅ Selesai — lanjut</button><button id="btn-witch-skip" class="ghost full">Lewati — tidak pakai ramuan</button></div>`;
+  const healBtn = box.querySelector('[data-witch-heal]');
+  if (healBtn) healBtn.onclick = () => {
+    witchPending.heal = true; healBtn.disabled = true; healBtn.textContent = '✅ Sudah heal korban';
+    const st = $('witch-heal-state'); if (st) st.textContent = '✅ Heal dipakai malam ini.';
+  };
+  box.querySelectorAll('[data-witch-poison]').forEach(b => b.onclick = () => {
+    witchPending.poisonId = b.dataset.witchPoison;
+    box.querySelectorAll('[data-witch-poison]').forEach(x => x.classList.toggle('picked', x === b));
+    const st = $('witch-poison-state'); if (st) st.textContent = `✅ Racun dipilih: ${b.textContent}.`;
+  });
+  const done = $('btn-witch-done');
+  if (done) done.onclick = () => { send({ type: 'night_action', heal: witchPending.heal, poisonId: witchPending.poisonId || undefined }); nb.classList.add('hidden'); };
+  const skip = $('btn-witch-skip');
+  if (skip) skip.onclick = () => { send({ type: 'night_action' }); nb.classList.add('hidden'); };
+}
+  // Pagi: TIDAK ada lagi kotak "Pagi hari" kedua — satu-satunya sumber
+  // adalah kotak "Pesan terakhir" di atas, supaya tidak double.
   if (s.morning && (s.phase === 'morning' || s.phase === 'discussion')) {
-    mb.classList.remove('hidden');
-    $('morning-text').innerHTML = s.morning.deaths && s.morning.deaths.length
+    const deathsTxt = s.morning.deaths && s.morning.deaths.length
       ? 'Mati semalam: ' + s.morning.deaths.map(d => `${d.name} (${d.roleName})`).join(', ')
-      : 'Tidak ada yang mati semalam.' +
-      (s.morning.dogReveal ? `<br>🐕 Anjing menggonggong: ${s.morning.dogReveal.name} ternyata ${s.morning.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.` : '');
-  } else mb.classList.add('hidden');
+      : 'Tidak ada yang mati semalam.';
+    const dogTxt = s.morning.dogReveal ? ` 🐕 Anjing menggonggong: ${s.morning.dogReveal.name} ternyata ${s.morning.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.` : '';
+    const lm = $('last-msg-text'); if (lm) lm.textContent = `🌅 Pagi Ronde ${s.round}: ${deathsTxt}${dogTxt}`;
+  }
   // Voting — TIDAK wajib. User memilih target (atau Abstain), lalu
   // mengunci dengan tombol "Kunci Vote"; "Batalkan" mengosongkan pilihan.
   // Vote baru terkirim saat dikunci; belum dikunci = belum vote.
@@ -858,17 +957,30 @@ function renderGame(s) {
   // peranmu; kotak pemain lain tidak bisa dibalik (pilih target tetap
   // lewat tombol picker malam / voting, bukan lewat grid ini).
   const gp = $('game-players');
+  const iAmSeer = !!(me && me.role === 'seer');
   gp.innerHTML = s.players.map(p => {
     const isMe = !!(me && p.id === me.id);
     const initial = p.name ? p.name.charAt(0).toUpperCase() : '?';
     const front = `<div class="gfront"><div class="avatar">${initial}</div><div class="gname">${p.name}${isMe ? ' (kamu)' : ''}${p.isHost ? ' 👑' : ''}</div><div class="gstatus">${p.alive ? '🟢 Hidup' : '🔴 Mati'}</div></div>`;
-    const back = isMe ? `<div class="gback">${myRoleHTML || '<b>Peranmu</b>'}</div>` : '';
-    const cls = ['gcard', p.alive ? 'alive' : 'dead', isMe ? 'me' : '', isMe && myCardFlipped ? 'flipped' : ''].join(' ');
+    const checked = iAmSeer ? seerChecks[p.id] : null;
+    const back = isMe ? `<div class="gback">${myRoleHTML || '<b>Peranmu</b>'}</div>`
+      : checked ? `<div class="gback"><div class="role-emoji">🔮</div><b>${checked.name}</b><p>${checked.roleName || (checked.isWolf ? 'Werewolf' : 'Bukan Werewolf')}${checked.isWolf ? ' — tim Werewolf' : ' — bukan Werewolf'}</p></div>` : '';
+    const cls = ['gcard', p.alive ? 'alive' : 'dead', isMe ? 'me' : '', checked ? 'seer-checked' : '', (isMe && myCardFlipped) || (checked && seerFlipped.has(p.id)) ? 'flipped' : ''].join(' ');
     return `<div class="${cls}" data-id="${p.id}"><div class="flip-inner">${front}${back}</div></div>`;
   }).join('');
   const mine = gp.querySelector('.gcard.me');
   if (mine) mine.onclick = () => { myCardFlipped = !myCardFlipped; mine.classList.toggle('flipped', myCardFlipped); };
+  // Hanya Peramal yang bisa membalik kotak pemain yang sudah dicek —
+  // pemain lain tidak punya data itu (seerChecks hanya ada di client Peramal).
+  gp.querySelectorAll('.gcard.seer-checked').forEach(c => {
+    c.onclick = () => {
+      const id = c.dataset.id;
+      if (seerFlipped.has(id)) seerFlipped.delete(id); else seerFlipped.add(id);
+      c.classList.toggle('flipped', seerFlipped.has(id));
+    };
+  });
   $('chat-log').innerHTML = (s.chat || []).map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join('');
+  updateChatBadge(); renderSeerBox();
   const end = $('end-box');
   end.classList.toggle('hidden', s.phase !== 'ended');
   if (s.phase === 'ended') {
@@ -921,6 +1033,7 @@ function startDemo() {
   startDemoWithPlayers(buildDemoPlayers(demoPlayerCount || 8));
 }
 function startDemoWithPlayers(players, fromRoom) {
+  seerChecks = {}; seerFlipped = new Set();
   demo = { players, round: 1, chat: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], _gen: (demo ? demo._gen + 1 : 1) };
   myCardFlipped = false;
   show('view-game');
@@ -933,7 +1046,7 @@ function startDemoWithPlayers(players, fromRoom) {
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // demoSay hanya menambah chat — TIDAK me-render ulang seluruh UI, supaya
 // kotak picker / Lanjut yang sedang tampil tidak hilang saat bot ngobrol.
-function demoSay(name, text) { if (!demo) return; demo.chat.push({ name, text }); const log = $('chat-log'); if (log) log.innerHTML = demo.chat.map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join(''); }
+function demoSay(name, text) { if (!demo) return; demo.chat.push({ name, text }); const log = $('chat-log'); if (log) log.innerHTML = demo.chat.map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join(''); updateChatBadge(); }
 function demoChat(text) { demoSay(myName, text); const bots = demo.players.filter(p => p.bot && p.alive); const b = bots[Math.floor(Math.random() * bots.length)]; if (b) setTimeout(() => demoSay(b.name, ['Aku curiga sama ' + bots[0].name + '...', 'Bukan aku, sumpah!', 'Tenang, kita voting yang paling mencurigakan aja.', 'Hmm, semalam siapa yang diam saja?'][Math.floor(Math.random() * 4)]), 900); }
 function demoRoleDesc(role) {
   return { werewolf: 'Tiap malam pilih 1 korban bersama pack.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: Werewolf atau bukan.', doctor: 'Tiap malam lindungi 1 pemain.', witch: 'Punya 1 ramuan penyembuh dan 1 racun, masing-masing sekali pakai.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih.', mayor: 'Suara voting dihitung dua.', apprentice: 'Jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Mason sejak awal.', minion: 'Tahu siapa Werewolf-nya, menang bersama mereka.', alpha: 'Sekali sepanjang game: ubah 1 warga jadi Werewolf.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian.', lycan: 'Warga biasa, tapi di mata Peramal terlihat seperti Werewolf.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting.' }[role] || '';
@@ -959,10 +1072,8 @@ function renderDemo() {
   updateLastMsg();
   const t = $('timer');
   if (t) t.textContent = demo.phase === 'discussion' ? 'Diskusi — klik Lanjut ke Voting' : demo.phase === 'voting' ? 'Voting — pilih 1 pemain' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : '';
-  const pl = $('phase-label');
-  if (pl) {
-    if (demo.phase === 'event') pl.textContent = `Ronde ${demo.round} — 🎲 Event malam ini`;
-  }
+  if (demo.phase === 'event') setTopPhase(`Ronde ${demo.round} • 🎲 Event`);
+  renderSeerBox(); updateChatBadge();
   // Sembunyikan kotak demo; fungsi alur menampilkannya lagi setelah renderDemo.
   for (const id of ['event-box', 'discuss-box', 'demo-wait-box', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
   if (demo.phase === 'night' && demo.nightStep === 'witch' && demo.me.alive && demo.me.role === 'witch') demoRenderWitchUI();
@@ -1178,6 +1289,11 @@ function demoPickNight(targetId, step) {
       if (!target || !target.alive) return;
       n.seerChoice = targetId;
       const isWolf = ['werewolf', 'alpha', 'lone', 'minion'].includes(target.role) || target.role === 'lycan';
+      // Simpan hasil terawangan supaya Peramal bisa membukanya lagi
+      // sepanjang ronde (kartu persisten + ketuk kotak pemain yang dicek).
+      demo.seerChecks = demo.seerChecks || {};
+      demo.seerChecks[targetId] = { name: target.name, isWolf, role: target.role, roleName: ROLES[target.role] };
+      seerChecks[targetId] = { name: target.name, isWolf, role: target.role, roleName: ROLES[target.role] };
       demoSay('Sistem', `Hasil cek Peramal: ${target.name} — ${isWolf ? 'WEREWOLF' : 'bukan Werewolf'}.`);
     }
   } else if (step === 'doctor') {
@@ -1226,36 +1342,55 @@ function demoPickNight(targetId, step) {
 }
 function demoRenderWitchUI() {
   const box = $('night-targets'); if (!box) return;
+  box.classList.add('witch-mode');
   const victim = demo.night.wolfChoice && demo.night.wolfChoice[0] ? demo.players.find(p => p.id === demo.night.wolfChoice[0]) : null;
   const pots = demo.me.potions || { heal: 0, poison: 0 };
+  const healUsed = !!demo.night.witchHeal;
+  const poisonUsed = !!demo.night.witchPoison;
+  const poisonName = poisonUsed ? (demo.players.find(p => p.id === demo.night.witchPoison) || {}).name : null;
   let html = '';
+  // Kotak 1 — Heal (Penyembuh), terpisah dari kotak Racun.
+  html += `<div class="witch-section"><h4>💚 Heal — Penyembuh <span class="witch-count">${pots.heal > 0 ? 'tersisa 1×' : 'habis'}</span></h4>`;
   html += victim ? `<p>Korban Werewolf malam ini: <b>${victim.name}</b></p>` : `<p>Tidak ada korban Werewolf malam ini.</p>`;
-  html += `<p>Ramuanmu: heal ${pots.heal}×, racun ${pots.poison}×</p>`;
-  if (victim && pots.heal > 0) html += `<button data-witch="heal">🧪 Heal ${victim.name}</button>`;
-  html += `<p>Pilih target racun (atau Lewati):</p>`;
-  html += demo.players.filter(p => p.alive && p.id !== demo.me.id).map(p => `<button data-witch-poison="${p.id}" ${pots.poison <= 0 ? 'disabled' : ''}>${p.name}</button>`).join('');
-  html += `<button data-witch="skip">Lewati — tidak pakai ramuan</button>`;
+  html += `<button data-witch="heal" ${!victim || pots.heal <= 0 || healUsed ? 'disabled' : ''}>${healUsed ? '✅ Sudah heal ' + (victim ? victim.name : '') : victim ? '🧪 Heal ' + victim.name : '💚 Heal korban'}</button>`;
+  html += `<p class="witch-state">${healUsed ? '✅ Heal dipakai malam ini.' : pots.heal <= 0 ? 'Ramuan heal sudah habis.' : 'Belum dipakai.'}</p></div>`;
+  html += `<hr class="witch-sep">`;
+  // Kotak 2 — Racun, terpisah dengan pemisah di atas.
+  html += `<div class="witch-section"><h4>☠️ Racun <span class="witch-count">${pots.poison > 0 ? 'tersisa 1×' : 'habis'}</span></h4>`;
+  html += `<p>Pilih target racun:</p><div class="witch-poison-grid">`;
+  html += demo.players.filter(p => p.alive && p.id !== demo.me.id).map(p => `<button data-witch-poison="${p.id}" ${pots.poison <= 0 || poisonUsed ? 'disabled' : ''} class="${demo.night.witchPoison === p.id ? 'picked' : ''}">${p.name}</button>`).join('');
+  html += `</div><p class="witch-state">${poisonUsed ? '✅ Racun dipakai ke ' + (poisonName || 'seseorang') + '.' : pots.poison <= 0 ? 'Ramuan racun sudah habis.' : 'Belum dipakai.'}</p></div>`;
+  html += `<div class="row"><button data-witch="done" class="primary full">✅ Selesai — lanjut</button><button data-witch="skip" class="ghost full">Lewati — tidak pakai ramuan</button></div>`;
   box.innerHTML = html;
   box.querySelectorAll('button').forEach(b => {
     if (b.dataset.witch === 'heal') b.onclick = () => demoWitchHeal();
+    else if (b.dataset.witch === 'done') b.onclick = () => demoWitchDone();
     else if (b.dataset.witch === 'skip') b.onclick = () => demoWitchSkip();
     else if (b.dataset.witchPoison) b.onclick = () => demoWitchPoison(b.dataset.witchPoison);
   });
   $('night-title').textContent = 'Witch — pakai ramuan?';
-  $('night-desc').textContent = 'Heal selamatkan korban malam ini, racun bunuh 1 pemain. Masing-masing sekali pakai per game.';
+  $('night-desc').textContent = 'Dua kotak terpisah: Heal selamatkan korban malam ini, Racun bunuh 1 pemain. Masing-masing sekali pakai per game — kamu boleh pakai keduanya malam ini.';
 }
 function demoWitchHeal() {
+  // Heal TIDAK langsung lanjut: Witch masih boleh pakai racun di malam
+  // yang sama. Tandai sudah dipakai, refresh UI, tetap di giliran Witch.
   if (!demo || demo.phase !== 'night' || demo.awaiting !== 'witch') return;
-  if (!demo.me.potions || demo.me.potions.heal <= 0) return;
+  if (!demo.me.potions || demo.me.potions.heal <= 0 || demo.night.witchHeal) return;
   demo.me.potions.heal--; demo.night.witchHeal = true;
-  demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
+  renderDemo();
 }
 function demoWitchPoison(targetId) {
+  // Racun TIDAK langsung lanjut: Witch masih boleh heal di malam yang sama.
   if (!demo || demo.phase !== 'night' || demo.awaiting !== 'witch') return;
-  if (!demo.me.potions || demo.me.potions.poison <= 0) return;
+  if (!demo.me.potions || demo.me.potions.poison <= 0 || demo.night.witchPoison) return;
   const t = demo.players.find(p => p.id === targetId);
   if (!t || !t.alive) return;
   demo.me.potions.poison--; demo.night.witchPoison = targetId;
+  renderDemo();
+}
+function demoWitchDone() {
+  // Baru lanjut setelah Witch menekan Selesai (atau Lewati).
+  if (!demo || demo.phase !== 'night' || demo.awaiting !== 'witch') return;
   demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
 }
 function demoWitchSkip() {
@@ -1605,7 +1740,26 @@ window.__werewolfDemo = {
   votePickedText: () => $('vote-picked-text').textContent,
   abstainCount: () => demo && demo.abstainCount,
   userVoted: () => demo && demo.userVoted,
-  demoWitchHeal, demoWitchPoison, demoWitchSkip,
+  demoWitchHeal, demoWitchPoison, demoWitchSkip, demoWitchDone,
+  chatFabVisible: () => !$('btn-chat-fab').classList.contains('hidden'),
+  chatDrawerOpen: () => !$('chat-drawer').classList.contains('hidden'),
+  openChat: () => openChatDrawer(),
+  closeChat: () => closeChatDrawer(),
+  chatBadgeText: () => $('chat-badge').textContent,
+  chatBadgeHidden: () => $('chat-badge').classList.contains('hidden'),
+  phaseBgClass: () => document.body.className,
+  hasPhaseLabel: () => !!document.getElementById('phase-label'),
+  hasMorningBox: () => !!document.getElementById('morning-box'),
+  lastMsgBoxCount: () => document.querySelectorAll('#last-msg-box').length,
+  witchHealUsed: () => !!(demo && demo.night && demo.night.witchHeal),
+  witchPoisonTarget: () => demo && demo.night && demo.night.witchPoison,
+  witchPotions: () => demo && demo.me && demo.me.potions,
+  witchAwaiting: () => demo && demo.awaiting,
+  seerChecks: () => ({ ...seerChecks }),
+  seerBoxVisible: () => !$('seer-box').classList.contains('hidden'),
+  seerBoxText: () => $('seer-results').textContent,
+  clickSeerCard: id => { const c = document.querySelector(`.gcard.seer-checked[data-id="${id}"]`); if (c) { c.click(); return true; } return false; },
+  seerCardFlipped: id => { const c = document.querySelector(`.gcard.seer-checked[data-id="${id}"]`); return !!(c && c.classList.contains('flipped')); },
   forceUserRole: role => {
     if (!demo || !ROLES[role]) return false;
     demo.me.role = role; demo.players[0].role = role;

@@ -16,6 +16,7 @@ body{
   margin:0; min-height:100vh; overflow-x:hidden;
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color:var(--text); line-height:1.55;
+  transition:background 1s ease;
   background:
     radial-gradient(520px 340px at 85% -60px, rgba(168,85,247,.38), transparent 65%),
     radial-gradient(480px 320px at -10% 22%, rgba(124,58,237,.28), transparent 65%),
@@ -515,3 +516,87 @@ body.compact .slim-header{
 .dawn-box .turn-progress{margin-top:12px}
 .dawn-count{font-weight:700; font-size:13.5px; margin:10px 0 0}
 .dawn-box .primary{margin-top:12px}
+
+/* ---- Warna background mengikuti fase, dengan transisi halus 1 detik ----
+   Malam = biru gelap (seperti sekarang), pagi/siang = oranye hangat.
+   Transisi background 1s supaya suasananya berubah perlahan, bukan
+   tiba-tiba ganti warna. */
+body.phase-day{
+  background:
+    radial-gradient(520px 340px at 85% -60px, rgba(251,146,60,.42), transparent 65%),
+    radial-gradient(480px 320px at -10% 22%, rgba(249,115,22,.30), transparent 65%),
+    radial-gradient(700px 480px at 50% 115%, rgba(124,45,18,.55), transparent 70%),
+    linear-gradient(180deg,#7c2d12 0%,#431407 55%,#292524 100%);
+  background-attachment:fixed;
+}
+body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90px 30px rgba(253,230,138,.12)}
+/* Animasi masuk halus (pure CSS, tanpa library eksternal). */
+@keyframes fadeSlideIn{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
+.card,.turn-card{animation:fadeSlideIn .45s ease both}
+@media (prefers-reduced-motion: reduce){.card,.turn-card{animation:none}}
+/* Topbar game: hanya timer di kanan (pill Ronde sudah ada di slim-header). */
+.topbar{justify-content:flex-end}
+/* ---- Banner fajar / event yang lebih kaya ---- */
+.dawn-box{
+  background:linear-gradient(160deg,#f59e0b,#ea580c 45%,#9a3412 100%);
+  border:2px solid #fde68a; border-radius:20px;
+  padding:24px 18px; box-shadow:0 14px 40px rgba(234,88,12,.45), 0 0 0 4px rgba(251,191,36,.12);
+}
+.dawn-box h3{font-size:23px; color:#fffbeb}
+.dawn-box p{color:#ffedd5; font-size:15.5px}
+.event{
+  background:linear-gradient(160deg,#78350f,#451a03 70%);
+  border:2px solid #f59e0b; border-radius:16px; padding:16px;
+  box-shadow:0 10px 28px rgba(0,0,0,.4);
+}
+/* ---- Chat bubble + drawer ---- */
+.chat-fab{
+  position:fixed; right:16px; bottom:16px; z-index:65;
+  width:58px; height:58px; min-height:58px; padding:0; border-radius:50%;
+  font-size:26px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg,#a855f7,#7c3aed);
+  border:2px solid rgba(255,255,255,.45);
+  box-shadow:0 10px 26px rgba(0,0,0,.55), 0 0 0 4px rgba(139,92,246,.2);
+}
+.chat-badge{
+  position:absolute; top:-6px; right:-6px; min-width:24px; height:24px;
+  border-radius:999px; background:#ef4444; color:#fff; font-size:12px; font-weight:800;
+  display:flex; align-items:center; justify-content:center; padding:0 6px;
+  border:2px solid #0d0919;
+}
+.chat-drawer{
+  position:fixed; right:14px; bottom:86px; z-index:66;
+  width:min(420px, calc(100vw - 28px)); max-height:62vh;
+  display:flex; flex-direction:column;
+  background:linear-gradient(180deg,#2a1f4d,#1d1533);
+  border:1px solid var(--line); border-radius:20px; padding:14px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6);
+  animation:fadeSlideIn .3s ease both;
+}
+.chat-drawer-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
+.chat-drawer-head h3{margin:0; font-size:16px}
+.chat-drawer .chat-close{position:static; width:38px; height:38px; min-height:38px}
+.chat-drawer #chat-log{max-height:38vh; flex:1}
+.chat-drawer .row{margin:8px 0 0}
+/* ---- Witch: dua kotak terpisah (Heal / Racun) dengan pemisah ---- */
+#night-targets.witch-mode{display:block}
+.witch-section{padding:6px 2px}
+.witch-section h4{margin:4px 0 2px; font-size:16px}
+.witch-section .hint{margin:2px 0 8px}
+.witch-count{font-size:12.5px; font-weight:700; color:var(--gold-soft); background:rgba(251,191,36,.14); border:1px solid rgba(251,191,36,.4); padding:2px 8px; border-radius:999px; white-space:nowrap}
+.witch-section button[data-witch-heal]{width:100%}
+.witch-poison-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.witch-poison-grid button{margin:0; min-height:52px; background:rgba(255,255,255,.08); border:1px solid var(--line); box-shadow:none}
+.witch-poison-grid button.picked{outline:2px solid #fff; background:linear-gradient(180deg,#8b5cf6,#6d28d9)}
+.witch-sep{border:0; border-top:1.5px dashed rgba(251,191,36,.55); margin:14px 0}
+.witch-state{font-size:13px; font-weight:700; color:var(--gold-soft); margin:8px 0 0}
+#btn-witch-done{margin-top:12px}
+/* ---- Hasil terawangan Peramal (persisten, hanya Peramal) ---- */
+.seer-box{
+  background:linear-gradient(160deg,#1e1b4b,#312e81 75%);
+  border:1px solid #a855f7; border-radius:16px; padding:14px; margin:12px 0;
+}
+.seer-box h3{margin:0 0 6px}
+.seer-line{padding:7px 10px; background:rgba(255,255,255,.06); border:1px solid var(--line-soft); border-radius:10px; margin-bottom:6px; font-size:14.5px}
+.gcard.seer-checked{cursor:pointer}
+.gcard.seer-checked .gfront{outline:2px dashed #c084fc}
