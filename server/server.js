@@ -563,7 +563,10 @@ function killPlayer(room, player, cause) {
   // Murid Peramal naik pangkat.
   if (player.role === 'seer') {
     const app = alivePlayers(room).find(p => p.role === 'apprentice');
-    if (app) { app.role = 'seer'; app.potions = null; log(room, `${app.name} naik pangkat jadi Peramal.`); addHistory(room, 'role', `${app.name} naik pangkat`, `${app.name} jadi Peramal menggantikan ${player.name}.`, `${app.name} kini mewarisi mata Peramal.`); }
+    // Naik pangkat itu RAHASIA: jangan masuk log publik — log dikirim ke
+    // semua pemain, dan kalau diumumkan semua orang langsung tahu siapa
+    // Peramal yang baru. Hanya History (Narator saja) yang mencatatnya.
+    if (app) { app.role = 'seer'; app.potions = null; addHistory(room, 'role', `${app.name} naik pangkat`, `${app.name} jadi Peramal menggantikan ${player.name}.`, `${app.name} kini mewarisi mata Peramal.`); }
   }
   return deaths;
 }
@@ -579,12 +582,19 @@ function resolveNight(room) {
   // Cupid malam pertama.
   if (room.round === 1 && n.cupidChoice.length === 2) {
     const [a, b] = n.cupidChoice.map(id => room.players.get(id)).filter(Boolean);
-    if (a && b) { a.loverId = b.id; b.loverId = a.id; log(room, `${a.name} dan ${b.name} jadi sepasang kekasih.`); }
+    // Pasangan kekasih itu RAHASIA: jangan masuk log publik (log dikirim
+    // ke semua pemain) — hanya kedua kekasih yang boleh tahu. History
+    // (Narator saja) sudah mencatatnya saat Cupid beraksi.
+    if (a && b) { a.loverId = b.id; b.loverId = a.id; }
   }
   // Alpha convert (berlaku sebelum korban Werewolf dihitung).
   if (n.alphaChoice) {
     const t = room.players.get(n.alphaChoice);
-    if (t && t.alive) { t.role = 'werewolf'; log(room, `${t.name} diubah Alpha jadi Werewolf.`); }
+    // Perubahan peran ini RAHASIA: jangan masuk log publik (log dikirim
+    // ke semua pemain) — kalau diumumkan, semua orang langsung tahu
+    // siapa Werewolf yang baru. History (Narator saja) sudah mencatatnya
+    // saat Alpha beraksi.
+    if (t && t.alive) { t.role = 'werewolf'; }
   }
   // Korban Werewolf, kecuali Gerhana / Badai / Sunyi (sudah tidak ada langkah),
   // kecuali dilindungi Dokter, kecuali disembuhkan Witch.

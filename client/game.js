@@ -1070,9 +1070,12 @@ function renderNightTurn(s, myTurn) {
     if (ttimer) ttimer.textContent = cfg ? `⏱ Timer setting: ${cfg} dtk — giliranmu, tidak ada batas waktu otomatis.` : '';
   } else {
     bar.classList.remove('pulse');
-    let actorName = '';
-    if (demo && demo.phase === 'night') { const a = demoStepActor(step); if (a) actorName = a.name; }
-    status.textContent = actorName ? `⏳ ${actorName} sedang beraksi…` : '⏳ Seseorang sedang beraksi dalam gelap…';
+    // JANGAN PERNAH menampilkan nama pemain yang sedang beraksi: nama
+    // itu langsung membocorkan siapa pemegang peran rahasia itu
+    // (Werewolf, Witch, Peramal, Dokter, Cupid, Alpha). Tampilan selalu
+    // anonim — judul kartu di atas sudah menyebut perannya, tanpa nama.
+    // Yang beraksi hanya tahu gilirannya sendiri lewat "Giliranmu".
+    status.textContent = '⏳ Seseorang sedang beraksi dalam gelap…';
     if (demo) {
       // Demo: giliran bot memakai durasi jujur (min(setting, 6 dtk),
       // minimal 3 dtk) — bukan 0,9 detik. Bar menyusut selama durasi itu,
@@ -1813,7 +1816,7 @@ function demoNextNightStep() {
   }
   // Giliran bot: durasi JUJUR mengikuti timer setting Room
   // (min(setting, 6 dtk), minimal 3 dtk) supaya user sempat membaca
-  // siapa yang sedang beraksi — bukan melesat 0,9 detik. Ada tombol
+  // giliran yang sedang berjalan — bukan melesat 0,9 detik. Ada tombol
   // Lanjut / Skip di kartu giliran kalau user tidak mau menunggu.
   const { cfg, dur } = demoBotTurnDuration(step);
   demo.turnCfgSec = cfg; demo.turnDurSec = dur; demo.turnEndsAt = Date.now() + dur * 1000;
@@ -2144,7 +2147,11 @@ function demoKill(p, cause) {
   }
   if (p.role === 'seer') {
     const app = demo.players.find(x => x.alive && x.role === 'apprentice');
-    if (app) { app.role = 'seer'; demoSay('Sistem', `${app.name} naik pangkat jadi Peramal.`); demoAddHistory('role', `${app.name} naik pangkat`, `${app.name} jadi Peramal menggantikan ${p.name}.`, `${app.name} kini mewarisi mata Peramal.`); }
+    // Naik pangkat itu RAHASIA: jangan diumumkan ke chat publik — kalau
+    // diumumkan, semua orang langsung tahu siapa Peramal yang baru.
+    // Yang bersangkutan tahu dari kartu perannya sendiri; Narator tahu
+    // dari History. Chat publik tidak mendapat apa-apa.
+    if (app) { app.role = 'seer'; demoAddHistory('role', `${app.name} naik pangkat`, `${app.name} jadi Peramal menggantikan ${p.name}.`, `${app.name} kini mewarisi mata Peramal.`); }
   }
   return out;
 }
@@ -2153,7 +2160,10 @@ function demoResolveNight() {
   const n = demo.night;
   if (n.alphaChoice) {
     const t = demo.players.find(p => p.id === n.alphaChoice);
-    if (t && t.alive) { t.role = 'werewolf'; demoSay('Sistem', `${t.name} diubah Serigala Alpha jadi Werewolf.`); demoAddHistory('alpha', 'Alpha mengubah warga', `${t.name} diubah jadi Werewolf.`, `Serigala Alpha mengubah ${t.name} menjadi Werewolf dalam gelap.`); }
+    // Perubahan peran ini RAHASIA: jangan diumumkan ke chat publik —
+    // kalau diumumkan, semua orang langsung tahu siapa Werewolf yang
+    // baru. Hanya History (Narator saja) yang mencatatnya.
+    if (t && t.alive) { t.role = 'werewolf'; demoAddHistory('alpha', 'Alpha mengubah warga', `${t.name} diubah jadi Werewolf.`, `Serigala Alpha mengubah ${t.name} menjadi Werewolf dalam gelap.`); }
   }
   let victims = (n.wolfChoice || []).map(id => demo.players.find(p => p.id === id)).filter(p => p && p.alive);
   const prot = new Set(n.doctorChoice || []);
