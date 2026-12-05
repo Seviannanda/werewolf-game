@@ -139,13 +139,15 @@ function demoApplyNightPick(step, ids, skipped) {
       const t = demo.players.find(p => p.id === ids[0]);
       if (t && t.alive) {
         n.seerChoice = t.id;
-        const isWolf = DEMO_WOLF_ROLES.includes(t.role) || t.role === 'lycan';
-        n.seerResult = { id: t.id, name: t.name, isWolf };
+        let f = demoFactionOf(t);
+        const flip = (n.mirageTarget === t.id) || (demo.event === 'darah');
+        if (flip && (f === 'good' || f === 'bad')) f = f === 'good' ? 'bad' : 'good';
+        n.seerResult = { id: t.id, name: t.name, faction: f, isWolf: f === 'bad', isMayor: f === 'Mayor' };
         demo.seerChecks = demo.seerChecks || {};
-        demo.seerChecks[t.id] = { name: t.name, isWolf, role: t.role, roleName: ROLES[t.role] };
-        seerChecks[t.id] = { name: t.name, isWolf, role: t.role, roleName: ROLES[t.role] };
-        demoSay('Sistem', `Hasil cek Peramal: ${t.name} — ${isWolf ? 'WEREWOLF' : 'bukan Werewolf'}.`);
-        demoAddHistory('seer', 'Peramal menerawang', `${t.name} — ${isWolf ? 'Werewolf' : 'Bukan Werewolf'}.`, `Peramal menerawang ${t.name} — ternyata ${isWolf ? 'dia Werewolf!' : 'dia bukan Werewolf.'}`);
+        demo.seerChecks[t.id] = { name: t.name, faction: f, isWolf: f === 'bad', isMayor: f === 'Mayor', role: t.role, roleName: ROLES[t.role] };
+        seerChecks[t.id] = { name: t.name, faction: f, isWolf: f === 'bad', isMayor: f === 'Mayor', role: t.role, roleName: ROLES[t.role] };
+        demoSay('Sistem', `Hasil cek Peramal: ${t.name} — ${FACTION_LABEL[f]}.`);
+        demoAddHistory('seer', 'Peramal menerawang', `${t.name} — ${FACTION_LABEL[f]}.`, `Peramal menerawang ${t.name} — ternyata ${FACTION_LABEL[f]}!`);
       }
     }
   } else if (step === 'doctor') {
@@ -1713,14 +1715,15 @@ const DEMO_WOLF_TEAM = ['werewolf', 'alpha', 'lone', 'cub', 'traitor', 'pollux',
 const DEMO_ROLE_TEAM = { werewolf: 'wolf', villager: 'village', seer: 'village', doctor: 'village', guardian: 'village', witch: 'village', hunter: 'village', cupid: 'village', lover: 'neutral', mayor: 'village', apprentice: 'village', mason: 'village', traitor: 'wolf', alpha: 'wolf', lone: 'solo', cub: 'wolf', lycan: 'village', tanner: 'solo', sheriff: 'village', investigator: 'village', castor: 'village', pollux: 'wolf', mirage: 'wolf', sorcerer: 'wolf', doppel: 'neutral', serial: 'neutral', blight: 'neutral', survivor: 'neutral' };
 function demoRoleTeam(role) { return DEMO_ROLE_TEAM[role] || 'village'; }
 function demoEffectiveTeam(p) { if (!p || !p.role) return null; if (p.role === 'lover' && p.loverId) { const q = demo.players.find(x => x.id === p.loverId); if (q) return demoRoleTeam(q.role); } return demoRoleTeam(p.role); }
-// Kubu yang dibaca Peramal (mirror server): Alpha & Traitor terbaca Good,
-// Lycan Bad, Serial Killer & Doppelgänger (sebelum berubah) Neutral,
+// Kubu yang dibaca Peramal (mirror server, revisi 2026-12-05):
+// Alpha, Traitor & Lone Wolf terbaca Bad; Lycan terbaca Good;
+// Serial Killer & Doppelgänger (sebelum berubah) Neutral;
 // Mayor teridentifikasi langsung, Lover mengikuti kubu pasangan.
 function demoFactionOf(p) {
   if (!p || !p.role) return 'neutral';
   if (p.role === 'mayor') return 'Mayor';
-  if (p.role === 'alpha' || p.role === 'traitor') return 'good';
-  if (p.role === 'lycan') return 'bad';
+  if (p.role === 'lone') return 'bad'; // tim solo, tapi terbaca Bad Side
+  if (p.role === 'lycan') return 'good';
   if (p.role === 'serial') return 'neutral';
   if (p.role === 'doppel') return p.copied ? demoFactionOf({ role: p.copiedRole }) : 'neutral';
   if (p.role === 'lover' && p.loverId) { const q = demo.players.find(x => x.id === p.loverId); if (q) { const f = demoFactionOf(q); return f === 'Mayor' ? 'good' : f; } return 'neutral'; }
@@ -1775,7 +1778,7 @@ function startDemo() {
 function startDemoWithPlayers(players, fromRoom) {
   seerChecks = {}; seerFlipped = new Set();
   const asNarrator = !!settings.narratorMode;
-  demo = { players, round: 1, chat: [], history: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, quakeIds: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], narrator: asNarrator, eventAwaitingPick: false, _botsVoted: false, enraged: false, doctorSaveMax: 1, _gen: (demo ? demo._gen + 1 : 1) };
+  demo = { players, round: 1, chat: [], history: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, quakeIds: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], narrator: asNarrator, eventAwaitingPick: false, _botsVoted: false, enraged: false, cubDiedTonight: false, doctorSaveMax: 1, _gen: (demo ? demo._gen + 1 : 1) };
   const mayorP = players.find(p => p.role === 'mayor');
   demo.mayorName = mayorP ? mayorP.name : null;
   demoAddHistory('game', 'Game dimulai', `${players.length} pemain, ${players.filter(p => DEMO_WOLF_ROLES.includes(p.role)).length} Werewolf.`, `Game dimulai — ${players.length} pemain berkumpul di desa, ${players.filter(p => DEMO_WOLF_ROLES.includes(p.role)).length} di antaranya adalah Werewolf.`);
@@ -1823,7 +1826,7 @@ function demoChat(text) {
   if (b) { const gen = demo._gen; setTimeout(() => { if (!demo || demo._gen !== gen) return; demoSay(b.name, (wolfTab ? ['Setuju, serang dia malam ini.', 'Jangan kelihatan ya.', 'Aku ikut vote dia besok.', 'Siap, pack!'] : ['Aku curiga sama ' + bots[0].name + '...', 'Bukan aku, sumpah!', 'Tenang, kita voting yang paling mencurigakan aja.', 'Hmm, semalam siapa yang diam saja?'])[Math.floor(Math.random() * 4)], wolfTab ? 'wolf' : 'village'); }, 900); }
 }
 function demoRoleDesc(role) {
-  return { werewolf: 'Tiap malam pilih 1 korban bersama pack. Malam 1 belum saling tahu.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: kubunya Good / Bad / Neutral. Mayor teridentifikasi langsung.', doctor: 'Moderator membisikkan daftar korban malam ini — pilih 1 nama untuk diselamatkan.', guardian: 'Lindungi 1 pemain dari serangan malam. Malam 1 diberi tahu siapa Mayor.', witch: '1 racun untuk membunuh, 1 ramuan untuk membangkitkan pemain mati. Pasar Gelap: ramuan ke-3 tukar nyawa.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih.', lover: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati.', mayor: 'Suara voting dihitung dua. Punya veto atas hukuman gantung.', apprentice: 'Apseer — jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Mason sejak awal.', traitor: 'Terbaca Good Side saat diterawang. Tahu semua Werewolf sejak Malam 1.', alpha: 'Sekali sepanjang game: ubah 1 warga jadi Werewolf. Terbaca Good Side.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian.', cub: 'Ikut membunuh bersama Werewolf. Kalau mati digantung/ditembak Sheriff, pack murka: malam berikut bunuh 2.', lycan: 'Warga biasa, tapi di mata Peramal selalu terbaca Bad Side.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting.', sheriff: 'Bisa menembak kapan saja (2 peluru). Kalau salah menembak Good Side, ikut mati.', investigator: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar.', castor: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Werewolf.', pollux: 'Saudara jahat Divided Sibling. Tahu siapa Castor.', mirage: 'Balik hasil terawangan Seer (cooldown 1 malam).', sorcerer: 'Peramal kubu jahat: mencari Seer. Hasil hanya "Seer" / "Non-Seer".', doppel: 'Malam 1 pilih 1 pemain untuk ditiru. Kalau target mati, ambil alih peran & kubunya.', serial: 'Bunuh 1 pemain tiap malam (cooldown 1 malam). Kebal serangan malam, terbaca Neutral.', blight: 'Tulari 1 pemain tiap malam. Menang kalau 75% pemain hidup terinfeksi.', survivor: 'Punya 2 lapis perisai otomatis. Menang bersama Good/Bad selama masih hidup.' }[role] || '';
+  return { werewolf: 'Tiap malam pilih 1 korban bersama pack. Malam 1 belum saling tahu.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: kubunya Good / Bad / Neutral. Mayor teridentifikasi langsung.', doctor: 'Moderator membisikkan daftar korban malam ini — pilih 1 nama untuk diselamatkan.', guardian: 'Lindungi 1 pemain dari serangan malam. Malam 1 diberi tahu siapa Mayor.', witch: '1 racun untuk membunuh, 1 ramuan untuk membangkitkan pemain mati. Pasar Gelap: ramuan ke-3 tukar nyawa.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih.', lover: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati.', mayor: 'Suara voting dihitung dua. Punya veto atas hukuman gantung.', apprentice: 'Apseer — jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Mason sejak awal.', traitor: 'Terbaca Bad Side saat diterawang. Tahu semua Werewolf sejak Malam 1.', alpha: 'Sekali sepanjang game: ubah 1 warga jadi Werewolf. Terbaca Bad Side.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Bad Side saat diterawang.', cub: 'Ikut membunuh bersama Werewolf. Kalau dibunuh dan mati, pack murka: malam berikut bunuh 2.', lycan: 'Warga biasa, tapi di mata Peramal selalu terbaca Good Side.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting.', sheriff: 'Bisa menembak kapan saja (2 peluru). Kalau salah menembak Good Side, ikut mati.', investigator: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar.', castor: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Werewolf.', pollux: 'Saudara jahat Divided Sibling. Tahu siapa Castor.', mirage: 'Balik hasil terawangan Seer (cooldown 1 malam).', sorcerer: 'Peramal kubu jahat: mencari Seer. Hasil hanya "Seer" / "Non-Seer".', doppel: 'Malam 1 pilih 1 pemain untuk ditiru. Kalau target mati, ambil alih peran & kubunya.', serial: 'Bunuh 1 pemain tiap malam (cooldown 1 malam). Kebal serangan malam, terbaca Neutral.', blight: 'Tulari 1 pemain tiap malam. Menang kalau 75% pemain hidup terinfeksi.', survivor: 'Punya 2 lapis perisai otomatis. Menang bersama Good/Bad selama masih hidup.' }[role] || '';
 }
 function demoSyncMe() {
   if (!demo) return;
@@ -2330,6 +2333,8 @@ function demoPickNight(targetId, step) {
     else {
       if (!target || !target.alive) return;
       n.sorcererChoice = targetId;
+      // Peran SAAT INI: Apseer yang belum naik pangkat = Non-Seer;
+      // yang sudah jadi Peramal = Seer.
       const isSeer = target.role === 'seer';
       sorcererChecks[targetId] = { name: target.name, isSeer };
       demoSay('Sistem', `Hasil cek Sorcerer: ${target.name} — ${isSeer ? 'SEER!' : 'bukan Seer'}.`);
@@ -2531,6 +2536,11 @@ function demoMarkCupidPicks() {
 function demoKill(p, cause) {
   if (!p || !p.alive) return [];
   p.alive = false;
+  // Wolf Cub: kalau dibunuh dan mati (dengan cara apa pun), pack murka —
+  // malam berikut bunuh 2. Dicatat di sini supaya semua jalur kematian
+  // kena; demoResolveNight memakai penanda cubDiedTonight agar murka
+  // yang baru terjadi malam ini tidak ikut terhapus saat reset.
+  if (p.role === 'cub') { demo.enraged = true; demo.cubDiedTonight = true; }
   const out = [p];
   if (p.loverId) {
     const lover = demo.players.find(x => x.id === p.loverId);
@@ -2558,6 +2568,7 @@ function demoKill(p, cause) {
 function demoResolveNight() {
   if (!demo) return;
   const n = demo.night;
+  demo.cubDiedTonight = false; // reset penanda kematian Cub malam ini (diisi demoKill selama resolusi)
   // Cupid & Lover malam pertama (pasangan itu rahasia).
   if (demo.round === 1 && n.cupidChoice.length === 2) {
     const [a, b] = n.cupidChoice.map(id => demo.players.find(p => p.id === id)).filter(Boolean);
@@ -2608,7 +2619,10 @@ function demoResolveNight() {
     const t = demo.players.find(p => p.id === n.blightInfect);
     if (t && t.alive) { t.infected = true; demoAddHistory('blight', `${t.name} terinfeksi`, `${t.name} terinfeksi wabah Blight.`, `${t.name} kini membawa wabah Blight.`); }
   }
-  demo.enraged = false;
+  // Murka malam ini habis dipakai — kecuali Cub baru mati malam ini,
+  // maka murka berlaku malam berikut. (Tembakan Pemburu setelah baris
+  // ini yang membunuh Cub tetap menyalakan enraged lewat demoKill.)
+  demo.enraged = !!demo.cubDiedTonight; demo.cubDiedTonight = false;
   demo._pendingDeaths = deaths;
   demoHunterCheck(deaths, () => demoAfterNightDeaths(deaths));
 }
@@ -2896,9 +2910,7 @@ function demoMayorVeto(approve) {
 }
 function demoFinishTally(out, totals, entries) {
   if (out.role === 'tanner') { demoEndGame(`Tanner (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.`, 'tanner'); return; }
-  // Wolf Cub mati digantung -> pack murka, malam berikut bunuh 2.
-  if (out.role === 'cub') demo.enraged = true;
-  const deaths = demoKill(out, 'dikeluarkan lewat voting');
+  const deaths = demoKill(out, 'dikeluarkan lewat voting'); // murka Cub (kalau out Cub) sudah dicatat demoKill
   demo._pendingDeaths = deaths;
   demoHunterCheck(deaths, () => demoAfterTally(out, deaths, totals, entries));
 }
@@ -2924,8 +2936,7 @@ function demoSheriffShot(targetId) {
   if (!target || !target.alive || target.id === 'me') return false;
   demo.me.bullets--;
   const targetGood = demoEffectiveTeam(target) === 'village';
-  const deaths = demoKill(target, 'ditembak Sheriff');
-  if (target.role === 'cub') demo.enraged = true;
+  const deaths = demoKill(target, 'ditembak Sheriff'); // murka Cub (kalau target Cub) sudah dicatat demoKill
   if (target.role === 'hunter') {
     const cands = demo.players.filter(p => p.alive && p.id !== target.id);
     if (cands.length) { const t2 = cands[Math.floor(Math.random() * cands.length)]; deaths.push(...demoKill(t2, 'ditembak Pemburu')); demoAddHistory('hunter', `${target.name} menembak ${t2.name}`, `Pemburu ${target.name} mati dan sempat menembak ${t2.name} (acak).`, `${target.name} tidak mati sendirian — dia membawa ${t2.name} bersamanya.`); }

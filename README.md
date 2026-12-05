@@ -41,14 +41,16 @@ werewolf-game/
   (lindungi 1 pemain; Malam 1 diberi tahu siapa Mayor), Witch
   (1 racun + 1 bangkit; Pasar Gelap: ramuan ke-3 tukar nyawa),
   Pemburu, Cupid, Lover, Wali Kota (vote ×2 + veto hukuman gantung),
-  Apseer (Murid Peramal), Mason, Traitor (terbaca Good, tahu semua
-  Werewolf), Serigala Alpha (ubah 1 warga, terbaca Good), Lone Wolf,
-  Wolf Cub (mati digantung/ditembak → pack murka, malam berikut
-  bunuh 2), Lycan (terbaca Bad), Tanner, Sheriff (tembak kapan saja,
-  2 peluru; salah tembak Good Side ikut mati), Investigator
-  (petunjuk barang samar), Castor & Pollux (saudara Divided Sibling;
-  Castor kebal serangan Werewolf), Mirage (balik hasil terawangan,
-  cooldown 1 malam), Sorcerer (cari Seer: hasil "Seer"/"Non-Seer"),
+  Apseer (Murid Peramal), Mason, Traitor (terbaca Bad, tahu semua
+  Werewolf), Serigala Alpha (ubah 1 warga, terbaca Bad), Lone Wolf
+  (terbaca Bad, menang tetap solo), Wolf Cub (dibunuh dan mati →
+  pack murka, malam berikut bunuh 2), Lycan (terbaca Good), Tanner,
+  Sheriff (tembak kapan saja, 2 peluru; salah tembak Good Side ikut
+  mati), Investigator (petunjuk barang samar), Castor & Pollux
+  (saudara Divided Sibling; Castor kebal serangan Werewolf), Mirage
+  (balik hasil terawangan, cooldown 1 malam), Sorcerer (cari Seer:
+  hasil "Seer"/"Non-Seer"; Apseer yang belum naik pangkat tetap
+  Non-Seer, yang sudah jadi Peramal = Seer),
   Doppelgänger (tirukan 1 pemain Malam 1, ambil alih saat target
   mati), Serial Killer (bunuh 1/malam, cooldown 1 malam, kebal
   serangan malam, Final Rampage bunuh 2 kalau Good Side habis),
