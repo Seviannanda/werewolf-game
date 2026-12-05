@@ -25,11 +25,14 @@ const EVENTS = {
 let ws = null, state = null, myName = '', demo = null;
 let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
 
+function setTopPhase(t) { const el = $('tb-phase'); if (el) el.textContent = t || ''; }
 function show(id) {
   for (const v of ['view-home', 'view-lobby', 'view-room', 'view-game']) $(v).classList.toggle('hidden', v !== id);
   // Header besar + bulan hanya menonjol di homepage. Begitu masuk Lobby /
-  // Room / Game, tampil header kecil di pojok kiri atas saja.
+  // Room / Game, tampil bar atas ramping yang tetap di tengah atas
+  // (bukan di pojok kiri saja) supaya bagian atas tidak terasa sepi.
   document.body.classList.toggle('compact', id !== 'view-home');
+  setTopPhase(id === 'view-lobby' ? '🏠 Lobby' : id === 'view-room' ? '🚪 Room' : '');
 }
 function err(msg) { const e = $('home-err'); if (e) e.textContent = msg || ''; const g = $('game-err'); if (g) g.textContent = msg || ''; }
 function connect() {
@@ -673,6 +676,54 @@ function onServer(s) {
   show('view-game'); renderGame(s);
 }
 
+// ---- Kartu giliran malam: tiap peran tampil satu per satu dengan
+// judul + kalimat suasana + progress bar (bukan layar tunggu statis).
+// Giliran user selalu menunggu pilihan user; giliran bot maju sendiri.
+const NIGHT_TURN_INFO = {
+  cupid: { emoji: '💘', title: 'Cupid sedang menjodohkan…', desc: 'Dua hati dipertemukan dalam gelap. Siapa yang akan saling menjaga?' },
+  werewolf: { emoji: '🐺', title: 'Werewolf sedang memilih korban…', desc: 'Desa tertidur… tapi ada yang mengintai dalam gelap.' },
+  alpha: { emoji: '🌕', title: 'Serigala Alpha sedang mengintai…', desc: 'Pemimpin kawanan sedang mempertimbangkan mangsanya.' },
+  witch: { emoji: '🧪', title: 'Witch sedang meracik ramuan…', desc: 'Ramuan penyembuh dan racun disiapkan dalam diam.' },
+  seer: { emoji: '🔮', title: 'Peramal sedang menerawang…', desc: 'Seseorang membisikkan sebuah nama dalam gelap.' },
+  doctor: { emoji: '🩺', title: 'Dokter sedang berjaga…', desc: 'Seseorang berhati-hati menjaga nyawa warga malam ini.' },
+  hunter: { emoji: '🏹', title: 'Pemburu sedang membidik…', desc: 'Satu tembakan terakhir sebelum fajar.' },
+};
+let lastTurnStep = null, turnTotalMs = 0;
+function renderNightTurn(s, myTurn) {
+  const card = $('night-turn');
+  if (!card) return;
+  const step = s.phase === 'night' ? (s.nightStep || null) : null;
+  if (!step || !NIGHT_TURN_INFO[step]) { card.classList.add('hidden'); lastTurnStep = null; return; }
+  const info = NIGHT_TURN_INFO[step];
+  card.classList.remove('hidden');
+  $('turn-emoji').textContent = info.emoji;
+  $('turn-title').textContent = info.title;
+  $('turn-desc').textContent = info.desc;
+  const bar = $('turn-bar');
+  const status = $('turn-status');
+  if (myTurn) {
+    // Giliran user: bar berdenyut, TIDAK ada hitung mundur otomatis.
+    bar.style.transition = 'none'; bar.style.width = '100%'; bar.classList.add('pulse');
+    status.textContent = '✋ Giliranmu — pilih di bawah. Tidak ada batas waktu otomatis.';
+  } else {
+    bar.classList.remove('pulse');
+    let actorName = '';
+    if (demo && demo.phase === 'night') { const a = demoStepActor(step); if (a) actorName = a.name; }
+    status.textContent = actorName ? `⏳ ${actorName} sedang beraksi…` : '⏳ Seseorang sedang beraksi dalam gelap…';
+    if (demo) {
+      // Demo: giliran bot hanya 900ms — bar menyusut selama jeda itu.
+      bar.style.transition = 'none'; bar.style.width = '100%';
+      void bar.offsetWidth; // reflow supaya transisi jalan
+      bar.style.transition = 'width .9s linear'; bar.style.width = '0%';
+    } else if (s.timerEndsAt) {
+      // Multiplayer: bar mengikuti timer server untuk giliran ini.
+      if (step !== lastTurnStep) { lastTurnStep = step; turnTotalMs = Math.max(1000, s.timerEndsAt - Date.now()); }
+      bar.style.transition = 'none';
+      bar.style.width = Math.max(0, Math.min(100, (s.timerEndsAt - Date.now()) / turnTotalMs * 100)) + '%';
+    }
+  }
+}
+
 // ---- Render game ----
 let timerInt = null;
 let myCardFlipped = false; // kotak pemain sendiri sedang menampilkan peran (bukan nama)
@@ -680,9 +731,16 @@ function renderGame(s) {
   $('phase-label').textContent = `Ronde ${s.round} — ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`;
   const eb = $('event-banner');
   if (s.event && s.phase !== 'lobby') { eb.classList.remove('hidden'); eb.textContent = '🎲 Event: ' + (EVENTS[s.event] || s.eventName || s.event); } else eb.classList.add('hidden');
-  // Timer hitung mundur (dari server).
+  // Timer hitung mundur (dari server) + progress bar kartu giliran malam.
   clearInterval(timerInt);
-  const tick = () => { const left = s.timerEndsAt ? Math.max(0, Math.ceil((s.timerEndsAt - Date.now()) / 1000)) : 0; $('timer').textContent = s.timerEndsAt ? `${s.timerLabel || ''} ${left} dtk` : ''; };
+  const tick = () => {
+    const left = s.timerEndsAt ? Math.max(0, Math.ceil((s.timerEndsAt - Date.now()) / 1000)) : 0;
+    $('timer').textContent = s.timerEndsAt ? `${s.timerLabel || ''} ${left} dtk` : '';
+    const bar = $('turn-bar');
+    if (bar && !$('night-turn').classList.contains('hidden') && s.phase === 'night' && s.nightStep && turnTotalMs > 0) {
+      bar.style.width = Math.max(0, Math.min(100, (s.timerEndsAt - Date.now()) / turnTotalMs * 100)) + '%';
+    }
+  };
   tick(); timerInt = setInterval(tick, 500);
   // Peranmu TIDAK lagi tampil sebagai kartu besar — perannya menempel di
   // kotak pemainmu sendiri di grid bawah (ketuk untuk membalik kartu).
@@ -704,6 +762,10 @@ function renderGame(s) {
     (s.nightStep === 'cupid' && me.role === 'cupid') ||
     (s.nightStep === 'alpha' && me.role === 'alpha'));
   nb.classList.toggle('hidden', !myTurn);
+  // Kartu giliran malam tampil untuk setiap giliran — giliran user
+  // (dengan picker di bawah) maupun giliran bot/pemain lain.
+  renderNightTurn(s, myTurn);
+  setTopPhase(`Ronde ${s.round} • ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`);
   if (myTurn) {
     const labels = { werewolf: ['Pilih korban', 'Pilih 1 pemain untuk diserang malam ini.'], seer: ['Cek 1 pemain', 'Pilih pemain yang mau dicek.'], doctor: ['Lindungi 1 pemain', 'Pilih pemain yang dilindungi malam ini.'], witch: ['Pakai ramuan?', 'Centang heal untuk selamatkan korban, atau pilih target racun.'], cupid: ['Jodohkan 2 pemain', 'Pilih 2 pemain jadi sepasang kekasih.'], alpha: ['Ubah 1 warga?', 'Sekali saja: pilih warga untuk diubah jadi Werewolf, atau lewati.'] };
     $('night-title').textContent = labels[s.nightStep][0]; $('night-desc').textContent = labels[s.nightStep][1];
@@ -834,7 +896,7 @@ function renderDemo() {
     if (demo.phase === 'event') pl.textContent = `Ronde ${demo.round} — 🎲 Event malam ini`;
   }
   // Sembunyikan kotak demo; fungsi alur menampilkannya lagi setelah renderDemo.
-  for (const id of ['event-box', 'discuss-box', 'demo-wait-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
+  for (const id of ['event-box', 'discuss-box', 'demo-wait-box', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
   if (demo.phase === 'night' && demo.nightStep === 'witch' && demo.me.alive && demo.me.role === 'witch') demoRenderWitchUI();
   if (demo.phase === 'night' && demo.nightStep === 'werewolf' && demo.me.alive && DEMO_WOLF_ROLES.includes(demo.me.role)) demoFilterWolfButtons();
   if (demo.phase === 'night' && demo.nightStep === 'cupid' && demo.me.alive && demo.me.role === 'cupid') demoMarkCupidPicks();
@@ -1154,16 +1216,39 @@ function demoHunterCheck(deaths, done) {
 function demoAfterNightDeaths(deaths) {
   if (!demo) return;
   demo.morning = { deaths: deaths.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role] })), dogReveal: demo.dogReveal || null };
-  demo.phase = 'discussion';
-  if (demo.dogReveal) demoSay('Sistem', `🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`);
-  if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) demoSay('Sistem', `🦠 Wabah: ${pl.name} tidak bisa voting besok.`); }
-  demoSay('Sistem', deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.');
   const win = demoCheckWin();
   if (win) { demoEndGame(win.text); return; }
+  // Transisi fajar: tampil sebentar ("Fajar menyingsing…") sebelum diskusi,
+  // supaya pergantian malam → pagi tidak terasa mendadak. Otomatis lanjut,
+  // bukan klik tambahan — diskusi tetap menunggu tombol Lanjut ke Voting.
+  demo.phase = 'morning';
   renderDemo();
-  $('discuss-box').classList.remove('hidden');
-  $('btn-discuss-next').onclick = () => { if (!demo) return; demoStartVoting(); };
-  demoBotDiscuss();
+  const db = $('dawn-box');
+  db.classList.remove('hidden');
+  $('dawn-title').textContent = `🌅 Fajar menyingsing — Ronde ${demo.round}`;
+  $('dawn-text').textContent = deaths.length ? `${deaths.map(p => p.name).join(', ')} tidak bangun pagi ini.` : 'Tidak ada yang mati semalam. Desa bernapas lega.';
+  const gen = demo._gen;
+  setTimeout(() => {
+    if (!demo || demo._gen !== gen || demo.phase !== 'morning') return;
+    db.classList.add('hidden');
+    demo.phase = 'discussion';
+    if (demo.dogReveal) demoSay('Sistem', `🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`);
+    if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) demoSay('Sistem', `🦠 Wabah: ${pl.name} tidak bisa voting besok.`); }
+    demoSay('Sistem', deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.');
+    renderDemo();
+    $('discuss-box').classList.remove('hidden');
+    $('btn-discuss-next').onclick = () => { if (!demo) return; demoStartVoting(); };
+    demoBotDiscuss();
+  }, 1800);
+}
+// Indikator "X sedang mengetik…" sebelum pesan bot muncul di diskusi,
+// supaya chat terasa hidup (satu per satu, bukan muncul sekaligus).
+function demoShowTyping(name) {
+  const log = $('chat-log'); if (!log) return null;
+  const d = document.createElement('div');
+  d.className = 'typing'; d.textContent = `${name} sedang mengetik…`;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
 }
 function demoBotDiscuss() {
   if (!demo) return;
@@ -1175,7 +1260,14 @@ function demoBotDiscuss() {
     setTimeout(() => {
       if (!demo || demo._gen !== gen || demo.phase !== 'discussion') return;
       const b = bots[Math.floor(Math.random() * bots.length)];
-      if (b) demoSay(b.name, lines[(i + Math.floor(Math.random() * lines.length)) % lines.length]);
+      if (!b) return;
+      const line = lines[(i + Math.floor(Math.random() * lines.length)) % lines.length];
+      const tip = demoShowTyping(b.name);
+      setTimeout(() => {
+        if (!demo || demo._gen !== gen || demo.phase !== 'discussion') return;
+        if (tip) tip.remove();
+        demoSay(b.name, line);
+      }, 900);
     }, delay);
   });
 }
@@ -1294,6 +1386,15 @@ window.__werewolfDemo = {
   startDemo,
   render: () => renderDemo(),
   myCardFlipped: () => myCardFlipped,
+  turnVisible: () => !$('night-turn').classList.contains('hidden'),
+  turnTitle: () => $('turn-title').textContent,
+  turnStatus: () => $('turn-status').textContent,
+  turnBarClass: () => $('turn-bar').className,
+  dawnVisible: () => !$('dawn-box').classList.contains('hidden'),
+  dawnText: () => $('dawn-text').textContent,
+  typingVisible: () => !!document.querySelector('#chat-log .typing'),
+  topbarText: () => $('tb-phase').textContent,
+  topbarVisible: () => getComputedStyle($('mini-header')).display !== 'none',
   demoPickNight: (id, step) => demoPickNight(id, step || (demo && demo.nightStep)),
   demoCastVote,
   demoWitchHeal, demoWitchPoison, demoWitchSkip,

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="mini-header" class="mini-header"><span class="mini-logo">🐺</span><span>Werewolf</span></div>
+<div id="mini-header" class="slim-header"><span class="tb-moon">🌙</span><span class="tb-logo">🐺</span><span class="tb-title">Werewolf</span><span id="tb-phase" class="tb-phase"></span></div>
 <button id="btn-help" class="help-btn" aria-label="Bantuan — info game">?</button>
 <div class="sky" aria-hidden="true"><div class="moon"></div></div>
 <header>
@@ -136,6 +136,19 @@
   <section id="view-game" class="card hidden">
     <div class="topbar"><span id="phase-label"></span><span id="timer"></span></div>
     <div id="event-banner" class="event hidden"></div>
+    <!-- Kartu giliran malam: tiap peran tampil satu per satu dengan judul,
+         kalimat suasana, dan progress bar / timer — bukan layar tunggu statis. -->
+    <div id="night-turn" class="turn-card hidden">
+      <div class="turn-emoji" id="turn-emoji">🌙</div>
+      <div class="turn-body">
+        <h3 id="turn-title"></h3>
+        <p id="turn-desc"></p>
+        <div class="turn-progress"><div id="turn-bar"></div></div>
+        <p id="turn-status" class="turn-status"></p>
+      </div>
+    </div>
+    <!-- Transisi fajar: tampil sebentar setelah malam selesai, sebelum pagi. -->
+    <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p></div>
     <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
     <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
