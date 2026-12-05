@@ -35,10 +35,27 @@ werewolf-game/
 
 - **Kode room 4 huruf** (tanpa I/O/0/1/L supaya tidak salah baca).
   Host buat room → dapat kode → teman join pakai kode + nama.
-- **15 peran**: Werewolf, Warga, Peramal, Dokter, Witch, Pemburu,
-  Cupid, Wali Kota, Murid Peramal, Mason, Pengkhianat, Serigala Alpha,
-  Lone Wolf, Lycan, Tanner. Semua efeknya jalan di server
-  (lihat `server/server.js`).
+- **28 peran** (saran teman, 2026-12-05): Werewolf, Warga, Peramal
+  (cek kubu Good/Bad/Neutral, Mayor teridentifikasi langsung),
+  Dokter (selamatkan 1 dari daftar korban malam itu), Guardian
+  (lindungi 1 pemain; Malam 1 diberi tahu siapa Mayor), Witch
+  (1 racun + 1 bangkit; Pasar Gelap: ramuan ke-3 tukar nyawa),
+  Pemburu, Cupid, Lover, Wali Kota (vote ×2 + veto hukuman gantung),
+  Apseer (Murid Peramal), Mason, Traitor (terbaca Good, tahu semua
+  Werewolf), Serigala Alpha (ubah 1 warga, terbaca Good), Lone Wolf,
+  Wolf Cub (mati digantung/ditembak → pack murka, malam berikut
+  bunuh 2), Lycan (terbaca Bad), Tanner, Sheriff (tembak kapan saja,
+  2 peluru; salah tembak Good Side ikut mati), Investigator
+  (petunjuk barang samar), Castor & Pollux (saudara Divided Sibling;
+  Castor kebal serangan Werewolf), Mirage (balik hasil terawangan,
+  cooldown 1 malam), Sorcerer (cari Seer: hasil "Seer"/"Non-Seer"),
+  Doppelgänger (tirukan 1 pemain Malam 1, ambil alih saat target
+  mati), Serial Killer (bunuh 1/malam, cooldown 1 malam, kebal
+  serangan malam, Final Rampage bunuh 2 kalau Good Side habis),
+  Blight (tulari 1/malam, menang kalau 75% pemain hidup terinfeksi),
+  Survivor (2 lapis perisai otomatis, menang dengan kubu mana pun
+  selama masih hidup). Semua efeknya jalan di server
+  (lihat `server/server.js`) dan di Mode Demo.
 - **Setting peran manual** di lobby: host atur jumlah tiap peran
   dengan +/−, atau pakai preset Klasik / Lengkap / Chaos.
   Centang manual mengikuti preset yang dipilih; kalau kamu ubah
@@ -46,14 +63,15 @@ werewolf-game/
   (atau Custom untuk ketik sendiri). Warga mengisi sisa.
   Preset seimbang: peran khusus ikut bertambah kalau pemain
   bertambah, Warga tidak pernah mendominasi (contoh 20 pemain:
-  Klasik 8 Warga, Lengkap 7 Warga, Chaos 3 Warga).
-  Validasi: total harus pas, minimal 1 Werewolf.
+  Klasik 6 Warga, Lengkap 2 Warga, Chaos 2 Warga).
+  Validasi: total harus pas, minimal 1 Werewolf, minimal 2 Warga.
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   Werewolf, Peramal, Dokter, Witch, Voting. Diskusi terpisah
   1–3 menit. Preset: Kilat / Normal / Santai.
 - **Voting pack Werewolf (mayoritas)**: tiap malam, semua serigala
-  hidup (Werewolf, Alpha, Lone Wolf — Pengkhianat tidak ikut) memberi
-  vote 1 korban (2 korban saat Bulan Purnama) lewat picker dua langkah
+  hidup (Werewolf, Alpha, Lone Wolf, Wolf Cub — Traitor tidak ikut) memberi
+  vote 1 korban (2 korban saat Bulan Purnama, atau saat pack murka
+  karena Wolf Cub mati) lewat picker dua langkah
   (pilih dulu, lalu ✅ Konfirmasi — bisa diubah sebelum semua vote
   masuk). Tally live hanya terlihat di dalam pack. Suara terbanyak
   menang; kalau semua serigala sudah vote langsung dihitung, kalau
@@ -70,7 +88,7 @@ werewolf-game/
   dibacakan di WA call / Discord. Mode Narator juga ada di Mode Demo:
   centang di Lobby demo, semua pemain jadi bot, dan Narator menguji
   sendiri alur Lanjut + event. Event tiap ronde bisa **Random**
-  (diundi otomatis) atau **Manual** (Narator memilih 1 dari 8 event
+  (diundi otomatis) atau **Manual** (Narator memilih 1 dari 13 event
   sebelum malam dimulai; kalau tidak memilih sampai timer habis,
   fallback Random). Narator juga bisa mengirim
   pengumuman di chat desa dengan badge emas "Narator". Kalau Narator
@@ -84,8 +102,10 @@ werewolf-game/
   ke Fase Berikutnya** selalu ada di bawah dan tidak ikut ganti pas
   pindah tab. History hanya Narator yang melihatnya (pemain biasa
   tidak pernah menerima field ini): vote pack Werewolf (siapa vote
-  siapa, tally, hasil mayoritas / undian seri), Witch (heal / racun),
-  Peramal (siapa dicek, hasilnya), Dokter, Cupid, Alpha, Pemburu,
+  siapa, tally, hasil mayoritas / undian seri), Witch (bangkit / racun
+  / tukar nyawa), Peramal (siapa dicek, kubunya), Dokter, Cupid,
+  Lover, Alpha, Mirage, Sorcerer, Investigator, Serial Killer,
+  Blight, Guardian, Pemburu, Sheriff, veto Wali Kota, Doppelgänger,
   event (manual / acak), korban pagi, dan voting siang (siapa vote
   siapa, total, abstain). Tiap ronde ada kalimat cerita siap baca
   yang disarankan, dengan tombol **📋 Salin naskah** (copy untuk
@@ -103,6 +123,30 @@ werewolf-game/
 - **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–20), peran, dan timer, baru klik Mulai Demo. Mode Narator bisa dicentang di lobby demo juga — host jadi Narator (slot terpisah, tidak dapat peran), semua pemain diisi bot, dan Narator mengendalikan Lanjut + event (Random/Manual) dari Panel Narator, persis seperti di multiplayer.
 - **Room (ruang tunggu)**: setelah host selesai atur setting, semua pemain masuk Room — kartu pemain dalam grid (bukan daftar memanjang), masing-masing harus menekan **Siap**, dan ada penjelasan **Tentang Role** (15 peran) + **Event Malam** (8 event) supaya pemain baru tidak bingung. Tombol Bagi Peran baru aktif kalau semua sudah Siap; lalu ada animasi bagi kartu (tiap kartu berubah jadi "?"). Setelah itu tiap pemain **membalik kartunya sendiri** untuk melihat perannya — kartu pemain lain terkunci dan tidak pernah menampilkan peran mereka, server pun hanya mengirim peranmu sendiri. Kalau sudah melihat peranmu, host menekan **▶ Main** dan Ronde 1 dimulai.
 - **Game ringkas**: layar game berupa grid kotak pemain (bukan daftar memanjang) — **hijau = hidup, merah = mati**. Peranmu menempel di kotakmu sendiri: ketuk kotaknya untuk membalik kartu (animasi koin berputar) dan melihat peranmu lagi. Header besar hanya di homepage; di Lobby / Room / Game hanya ada header kecil 🐺 Werewolf di pojok kiri atas.
+
+- **13 event malam** (8 lama + 5 baru): Bulan Purnama, Kabut Tebal,
+  Gerhana Bulan, Anjing Desa Menggonggong, Badai Petir, Wabah,
+  Pasar Gelap, Malam Sunyi, **Bulan Darah** (hasil terawangan
+  Peramal terbalik), **Festival Desa** (besok tidak ada voting),
+  **Malam Bertabur Bintang** (Peramal & Sorcerer cek 2 pemain),
+  **Kabut Racun** (Witch & Dokter tidak beraksi), **Gempa Bumi**
+  (2 pemain acak tidak bisa voting).
+- **Urutan langkah malam** (server + demo sama): Doppelgänger /
+  Cupid / Lover (Malam 1 saja) → Werewolf (pack vote) → Alpha →
+  Mirage → Sorcerer → Peramal → Investigator → Serial Killer →
+  Dokter (selamatkan dari daftar korban) → Guardian → Witch →
+  Blight. Sheriff menembak kapan saja di luar urutan malam.
+  Malam 1: Werewolf belum saling tahu (buta, tidak melihat daftar
+  pack). Nama pemain yang sedang beraksi tidak pernah ditampilkan —
+  hanya Narator yang melihat aktornya di History.
+- **Veto Wali Kota**: setelah tally voting, Wali Kota memutuskan
+  hukuman disetujui atau dibatalkan (kecuali Wali Kota sendiri yang
+  jadi korban). Timer 20 detik = pengaman (fallback: setujui).
+- **Kondisi menang baru**: Blight menang kalau ≥75% pemain hidup
+  terinfeksi; Serial Killer / Lone Wolf / Doppelgänger / Survivor
+  menang sendirian kalau tersisa sendiri; Lover mengikuti kubu
+  pasangan; Survivor yang masih hidup ikut menang bersama kubu
+  yang menang.
 
 ## Deploy — langkah 0 sampai 6
 

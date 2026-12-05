@@ -16,8 +16,8 @@
   <h1>Werewolf</h1>
   <p class="sub">Ringan • Tanpa login • Kode room saja</p>
   <div class="pill-row">
-    <span class="pill">🐺 15 peran</span>
-    <span class="pill">🎲 8 event malam</span>
+    <span class="pill">🐺 28 peran</span>
+    <span class="pill">🎲 13 event malam</span>
     <span class="pill">⚡ Hemat kuota</span>
   </div>
 </header>
@@ -137,11 +137,11 @@
     <button id="btn-room-leave" class="ghost">Keluar</button>
     <div class="room-info">
       <details id="room-roles-info">
-        <summary>🎭 Tentang Role — 15 peran</summary>
+        <summary>🎭 Tentang Role — 28 peran</summary>
         <div id="room-roles-list"></div>
       </details>
       <details id="room-events-info">
-        <summary>🎲 Event Malam — 8 event acak</summary>
+        <summary>🎲 Event Malam — 13 event acak</summary>
         <div id="room-events-list"></div>
       </details>
     </div>
@@ -229,6 +229,8 @@
       </div>
     </div>
     <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
+    <div id="veto-box" class="hidden"><h3>👑 Veto Wali Kota</h3><p id="veto-text"></p><p id="veto-wait" class="hint hidden">Menunggu Wali Kota memutuskan…</p><div class="row"><button id="btn-veto-approve" class="primary" type="button">✅ Setujui hukuman</button><button id="btn-veto-cancel" class="ghost" type="button">🚫 Batalkan hukuman</button></div></div>
+    <div id="sheriff-box" class="hidden"><h3>🔫 Tembakan Sheriff</h3><p id="sheriff-text"></p><div id="sheriff-targets"></div><div class="row"><button id="btn-sheriff-confirm" class="primary hidden" type="button">✅ Konfirmasi tembakan</button></div></div>
     <div id="seer-box" class="seer-box hidden"><h3>🔮 Hasil terawangan</h3><div id="seer-results"></div><p class="hint">Hanya kamu (Peramal) yang bisa melihat ini. Ketuk kotak pemain yang sudah dicek untuk membalik kartunya dan melihat perannya.</p></div>
     <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
     <p id="game-err" class="err"></p>
@@ -257,7 +259,7 @@
       </ol>
       <h3>🎭 Peran di game ini</h3>
       <div class="role-chips">
-        <span>🐺 Werewolf</span><span>🧑 Warga</span><span>🔮 Peramal</span><span>🩺 Dokter</span><span>🧪 Witch</span><span>🏹 Pemburu</span><span>💘 Cupid</span><span>👑 Wali Kota</span><span>🎓 Murid Peramal</span><span>🧱 Mason</span><span>😈 Pengkhianat</span><span>🌕 Serigala Alpha</span><span>🐺 Lone Wolf</span><span>🌑 Lycan</span><span>🎭 Tanner</span>
+        <span>🐺 Werewolf</span><span>🧑 Warga</span><span>🔮 Peramal</span><span>🩺 Dokter</span><span>🛡️ Guardian</span><span>🧪 Witch</span><span>🏹 Pemburu</span><span>💘 Cupid</span><span>💕 Lover</span><span>👑 Wali Kota</span><span>🎓 Apseer</span><span>🧱 Mason</span><span>😈 Traitor</span><span>🌕 Serigala Alpha</span><span>🐺 Lone Wolf</span><span>🐺 Wolf Cub</span><span>🌑 Lycan</span><span>🎭 Tanner</span><span>🔫 Sheriff</span><span>🕵️ Investigator</span><span>👬 Castor</span><span>👬 Pollux</span><span>🪞 Mirage</span><span>🧙 Sorcerer</span><span>🎭 Doppelgänger</span><span>🔪 Serial Killer</span><span>🦠 Blight</span><span>🛡️ Survivor</span>
       </div>
       <h3>🎲 Event malam (acak tiap malam)</h3>
       <ul class="info-list">
@@ -267,11 +269,16 @@
         <li><b>🐕 Anjing Menggonggong</b> — tim 1 pemain terungkap pagi ini.</li>
         <li><b>⛈️ Badai Petir</b> — semua aksi malam gagal.</li>
         <li><b>🦠 Wabah</b> — 1 pemain tidak bisa voting.</li>
-        <li><b>🌃 Pasar Gelap</b> — Witch dapat ramuan ekstra (kalau tidak ada Witch, Dokter lindungi 2).</li>
+        <li><b>🌃 Pasar Gelap</b> — Witch dapat ramuan ke-3 (tukar nyawa) + 1 revive + 1 racun. Kalau tidak ada Witch, Dokter bisa selamatkan 2.</li>
         <li><b>🌙 Malam Sunyi</b> — Werewolf istirahat, tidak ada serangan.</li>
+        <li><b>🩸 Bulan Darah</b> — hasil terawangan Peramal terbalik malam ini.</li>
+        <li><b>🎉 Festival Desa</b> — besok tidak ada voting, desa berpesta.</li>
+        <li><b>⭐ Malam Bertabur Bintang</b> — Peramal &amp; Sorcerer bisa cek 2 pemain malam ini.</li>
+        <li><b>☠️ Kabut Racun</b> — Witch &amp; Dokter tidak bisa beraksi malam ini.</li>
+        <li><b>🌋 Gempa Bumi</b> — 2 pemain acak tidak bisa voting besok.</li>
       </ul>
       <h3>⏱️ Timer &amp; pengaturan</h3>
-      <p>Room Master mengatur timer per fase: Werewolf 30 detik, Peramal 20, Dokter 20, Witch 20, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Jumlah pemain 6–20 (atau Custom). Preset peran seimbang — peran khusus ikut bertambah kalau pemain bertambah, Warga hanya pengisi sisa: contoh 20 pemain, Klasik = 4 Werewolf + 8 peran khusus + 8 Warga; Lengkap = 4 Werewolf + 9 peran khusus + 7 Warga; Chaos = 5 tim serigala + 12 peran khusus/solo + 3 Warga. Centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−. Di mode manual, total peran selalu sama dengan jumlah pemain (Warga mengisi sisa otomatis), dan tombol Mulai nonaktif kalau total belum sama.</p>
+      <p>Room Master mengatur timer per fase: Werewolf 30 detik, Peramal 20, Dokter 20, Witch 20, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Jumlah pemain 6–20 (atau Custom). Preset peran seimbang — peran khusus ikut bertambah kalau pemain bertambah, Warga hanya pengisi sisa dan tidak pernah mendominasi: contoh 20 pemain, Klasik = 4 Werewolf + 10 peran khusus + 6 Warga; Lengkap = 4 Werewolf + 14 peran khusus + 2 Warga; Chaos = 5 tim serigala + 13 peran khusus/solo + 2 Warga. Centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−. Di mode manual, total peran selalu sama dengan jumlah pemain (Warga mengisi sisa otomatis), dan tombol Mulai nonaktif kalau total belum sama.</p>
       <h3>🛡️ Anti-bot &amp; ringan</h3>
       <p>Kode room + batas percobaan join + rate limit, semua di server. Tanpa CAPTCHA gambar, tanpa video call, tanpa aset berat — makanya hemat kuota.</p>
       <h3>🌐 Multiplayer</h3>
