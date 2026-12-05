@@ -316,23 +316,108 @@ function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj))
 
 $('ws-hint').textContent = window.WS_URL ? 'Server terhubung: ' + window.WS_URL : 'Mode multiplayer belum aktif (WS_URL kosong). Isi config.js setelah deploy Railway, atau main Mode Demo dulu.';
 
-// ---- Tombol bantuan (?) — semua info game ada di modal ----
-const helpModal = $('help-modal');
-function openHelp() { if (!helpModal) return; helpModal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
-function closeHelp() { if (!helpModal) return; helpModal.classList.add('hidden'); document.body.style.overflow = ''; }
+// ---- Panduan Role & Event (modal popup, bukan daftar panjang) ----
+// Semua 28 peran + 13 event, deskripsi persis seperti sebelumnya —
+// hanya cara tampilnya yang berubah: ringkas di halaman, detail di popup.
+const guideModal = $('guide-modal');
+let guideFilter = 'all'; // all | good | bad | neutral | event | how
+let guideQuery = '';
+let guideDetailKey = null; // { kind:'role'|'event', key } atau null
+const GUIDE_FACTION_LABEL = { good: 'Good Side', bad: 'Bad Side', neutral: 'Neutral' };
+function guideItems() {
+  const roles = Object.keys(ROLES).map(r => {
+    let f = 'neutral';
+    try { f = demoFactionOf({ role: r }); } catch (_) {}
+    const fac = f === 'Mayor' ? 'good' : f;
+    return { kind: 'role', key: r, emoji: ROLE_EMOJI[r] || '•', name: ROLES[r],
+      faction: fac, factionLabel: f === 'Mayor' ? 'Good Side • Mayor' : GUIDE_FACTION_LABEL[fac],
+      desc: demoRoleDesc(r) };
+  });
+  const events = Object.keys(EVENTS).map(k => {
+    const t = EVENTS[k]; const i = t.indexOf(' — ');
+    return { kind: 'event', key: k, emoji: '🎲', name: i > 0 ? t.slice(0, i) : t,
+      faction: 'event', factionLabel: 'Event Malam', desc: i > 0 ? t.slice(i + 3) : t };
+  });
+  return roles.concat(events);
+}
+function guideFilteredItems() {
+  const q = guideQuery.trim().toLowerCase();
+  return guideItems().filter(it => {
+    if (guideFilter !== 'all' && it.faction !== guideFilter) return false;
+    if (q && !(it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+function renderGuide() {
+  if (!guideModal) return;
+  const grid = $('guide-grid'), detail = $('guide-detail'), how = $('guide-how'), cnt = $('guide-count');
+  if (!grid || !detail) return;
+  document.querySelectorAll('#guide-filters .guide-pill').forEach(b => b.classList.toggle('active', b.dataset.filter === guideFilter));
+  if (guideFilter === 'how') { grid.classList.add('hidden'); detail.classList.add('hidden'); if (how) how.classList.remove('hidden'); if (cnt) cnt.textContent = ''; return; }
+  if (how) how.classList.add('hidden');
+  if (guideDetailKey) {
+    const it = guideItems().find(x => x.kind === guideDetailKey.kind && x.key === guideDetailKey.key);
+    grid.classList.add('hidden'); detail.classList.remove('hidden');
+    if (cnt) cnt.textContent = '';
+    if (it) detail.innerHTML = '<button id="guide-back" class="ghost" type="button">← Kembali ke daftar</button>'
+      + '<h3>' + it.emoji + ' ' + it.name + '</h3>'
+      + '<p><span class="guide-faction">' + it.factionLabel + '</span></p>'
+      + '<p>' + it.desc + '</p>';
+    const back = $('guide-back'); if (back) back.onclick = () => { guideDetailKey = null; renderGuide(); };
+    return;
+  }
+  detail.classList.add('hidden'); grid.classList.remove('hidden');
+  const items = guideFilteredItems();
+  if (cnt) cnt.textContent = items.length + ' dari ' + guideItems().length + ' entri ditampilkan.';
+  grid.innerHTML = items.map(it => '<button class="guide-card-item" type="button" data-kind="' + it.kind + '" data-key="' + it.key + '"><span class="guide-card-emoji">' + it.emoji + '</span><span class="guide-card-name">' + it.name + '</span><span class="guide-card-fac">' + it.factionLabel + '</span></button>').join('')
+    || '<p class="hint">Tidak ada yang cocok dengan pencarianmu.</p>';
+  grid.querySelectorAll('.guide-card-item').forEach(b => b.onclick = () => { guideDetailKey = { kind: b.dataset.kind, key: b.dataset.key }; renderGuide(); });
+}
+function openGuide(filter) {
+  if (!guideModal) return;
+  if (filter) guideFilter = filter;
+  guideDetailKey = null;
+  guideModal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  renderGuide();
+  const sq = $('guide-search'); if (sq) sq.focus();
+}
+function closeGuide() { if (!guideModal) return; guideModal.classList.add('hidden'); document.body.style.overflow = ''; }
+const guideBtnHome = $('btn-guide-home');
+if (guideBtnHome) guideBtnHome.onclick = () => openGuide('all');
+const guideBtnRoom = $('btn-guide-room');
+if (guideBtnRoom) guideBtnRoom.onclick = () => openGuide('all');
 const helpBtn = $('btn-help');
-if (helpBtn) helpBtn.onclick = openHelp;
-const helpClose = $('btn-help-close');
-if (helpClose) helpClose.onclick = closeHelp;
-if (helpModal) helpModal.addEventListener('click', e => { if (e.target === helpModal) closeHelp(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && helpModal && !helpModal.classList.contains('hidden')) closeHelp(); });
+if (helpBtn) helpBtn.onclick = () => openGuide('all');
+const guideClose = $('btn-guide-close');
+if (guideClose) guideClose.onclick = closeGuide;
+if (guideModal) guideModal.addEventListener('click', e => { if (e.target === guideModal) closeGuide(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && guideModal && !guideModal.classList.contains('hidden')) closeGuide(); });
+const guideSearch = $('guide-search');
+if (guideSearch) guideSearch.addEventListener('input', () => { guideQuery = guideSearch.value; guideDetailKey = null; renderGuide(); });
+document.querySelectorAll('#guide-filters .guide-pill').forEach(b => b.onclick = () => { guideFilter = b.dataset.filter; guideDetailKey = null; renderGuide(); });
+// Hook test: modal panduan.
+window.__werewolfGuide = {
+  open: f => openGuide(f || 'all'),
+  close: closeGuide,
+  isOpen: () => !!guideModal && !guideModal.classList.contains('hidden'),
+  setQuery: q => { const s = $('guide-search'); if (s) s.value = q; guideQuery = q; guideDetailKey = null; renderGuide(); },
+  setFilter: f => { guideFilter = f; guideDetailKey = null; renderGuide(); },
+  count: () => document.querySelectorAll('#guide-grid .guide-card-item').length,
+  clickCard: key => { const b = document.querySelector('#guide-grid .guide-card-item[data-key="' + key + '"]'); if (b) b.click(); },
+  detailVisible: () => !!$('guide-detail') && !$('guide-detail').classList.contains('hidden'),
+  detailText: () => ($('guide-detail') || { textContent: '' }).textContent,
+  clickBack: () => { const b = $('guide-back'); if (b) b.click(); },
+  bodyLocked: () => document.body.style.overflow === 'hidden',
+  totalItems: () => guideItems().length,
+};
 let lobbyMode = null; // 'multi' | 'multi-offline' | 'demo'
 let demoPlayerCount = 8;
 let expectedPlayers = 8; // rencana jumlah pemain multiplayer — validasi peran memakai angka ini, bukan jumlah yang sudah join
 let lobbyCode = '';
 function makeLobbyCode() { const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)]; return c; }
-function wolfCountFor(n) { return n >= 17 ? 4 : n >= 13 ? 3 : 2; }
-// Distribusi preset yang diskalakan ke jumlah pemain (6–20).
+function wolfCountFor(n) { return n >= 37 ? 8 : n >= 33 ? 7 : n >= 27 ? 6 : n >= 21 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : 2; }
+// Distribusi preset yang diskalakan ke jumlah pemain (6–40).
 // Prinsip: peran khusus ikut bertambah seiring pemain bertambah, Warga hanya
 // pengisi sisa dan tidak pernah mendominasi. Target Warga: Klasik ~30-40%,
 // Lengkap ~20-35%, Chaos ~12-25% (selalu minimal 2 Warga).
@@ -340,7 +425,7 @@ function wolfCountFor(n) { return n >= 17 ? 4 : n >= 13 ? 3 : 2; }
 // cepat. Chaos: peran solo & tim serigala (Tanner, Traitor, Lycan,
 // Alpha, Lone Wolf); Alpha menggantikan 1 Werewolf biasa, Lone Wolf tambahan.
 function presetCounts(preset, n) {
-  n = Math.min(20, Math.max(6, Number(n) || 8));
+  n = Math.min(40, Math.max(6, Number(n) || 8));
   let c;
   if (preset === 'lengkap') {
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
@@ -356,6 +441,12 @@ function presetCounts(preset, n) {
     if (n >= 16) c.mason = 2;
     if (n >= 18) { c.castor = 1; c.pollux = 1; }
     if (n >= 19) c.survivor = 1;
+    if (n >= 21) c.lover = 1;
+    if (n >= 24) c.mason = 3;
+    if (n >= 26) c.doppel = 1;
+    if (n >= 30) c.serial = 1;
+    if (n >= 34) c.blight = 1;
+    if (n >= 38) c.lone = 1;
   } else if (preset === 'chaos') {
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
     if (n >= 7) c.witch = 1;
@@ -381,6 +472,7 @@ function presetCounts(preset, n) {
     if (n >= 19) c.investigator = 1;
     if (n >= 20) c.lover = 1;
     if (n >= 20) c.survivor = 1;
+    if (n >= 22) { c.castor = 1; c.pollux = 1; }
   } else {
     // Klasik: hanya peran inti desa, tapi tetap bertambah seiring pemain.
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
@@ -392,13 +484,19 @@ function presetCounts(preset, n) {
     if (n >= 15) c.mason = 1;
     if (n >= 16) c.sheriff = 1;
     if (n >= 17) c.mason = 2;
+    if (n >= 21) c.cupid = 1;
+    if (n >= 22) c.investigator = 1;
+    if (n >= 24) c.mason = 3;
+    if (n >= 26) c.lover = 1;
+    if (n >= 28) c.survivor = 1;
+    if (n >= 30) { c.castor = 1; c.pollux = 1; }
   }
   // Jaga minimal 2 Warga: pangkas peran paling tidak penting dulu.
   const specials = Object.entries(c).reduce((a, [, v]) => a + (v || 0), 0);
   if (n - specials < 2) {
     // Pangkas peran utilitas desa dulu (Mason, Sheriff, …) supaya peran
     // eksotis khas tiap preset (Lone, Cub, Mirage, Blight, Doppel, …)
-    // tetap ada walau pemain 20 — Warga minimal 2 selalu dijaga.
+    // tetap ada walau pemain 40 — Warga minimal 2 selalu dijaga.
     const trim = ['mason', 'sheriff', 'apprentice', 'guardian', 'mayor', 'cupid', 'hunter', 'tanner', 'lycan', 'traitor', 'witch', 'investigator', 'survivor', 'lover', 'doppel', 'blight', 'sorcerer', 'mirage', 'cub', 'lone', 'serial'];
     let over = specials - (n - 2);
     for (const r of trim) { while (over > 0 && (c[r] || 0) > 0) { c[r]--; over--; } if (over <= 0) break; }
@@ -414,7 +512,7 @@ function countsMatchPreset(counts, preset, n) {
   return true;
 }
 // Maksimum tiap peran — sama dengan server/server.js.
-const CLIENT_ROLE_MAX = { werewolf: 6, villager: 20, seer: 1, doctor: 1, witch: 1, hunter: 1, cupid: 1, mayor: 1, apprentice: 1, mason: 3, traitor: 1, alpha: 1, lone: 1, lycan: 1, tanner: 1, guardian: 1, sheriff: 1, investigator: 1, castor: 1, pollux: 1, mirage: 1, sorcerer: 1, doppel: 1, serial: 1, blight: 1, survivor: 1, lover: 1, cub: 1 };
+const CLIENT_ROLE_MAX = { werewolf: 8, villager: 40, seer: 1, doctor: 1, witch: 1, hunter: 1, cupid: 1, mayor: 1, apprentice: 1, mason: 3, traitor: 1, alpha: 1, lone: 1, lycan: 1, tanner: 1, guardian: 1, sheriff: 1, investigator: 1, castor: 1, pollux: 1, mirage: 1, sorcerer: 1, doppel: 1, serial: 1, blight: 1, survivor: 1, lover: 1, cub: 1 };
 function manualSpecialsSum(counts) { return Object.entries(counts || {}).filter(([k]) => k !== 'villager').reduce((a, [, v]) => a + (v || 0), 0); }
 function manualTotal(counts) { return Object.values(counts || {}).reduce((a, b) => a + (b || 0), 0); }
 // Peran yang paling tidak penting dipangkas dulu saat hitungan manual
@@ -424,7 +522,7 @@ const MANUAL_TRIM_ORDER = ['mason', 'sheriff', 'apprentice', 'guardian', 'mayor'
 // peran khusus dipertahankan sebisa mungkin, Warga mengisi sisa,
 // minimal 2 Warga kalau memungkinkan, dan Werewolf tidak pernah 0.
 function normalizeManualCounts(n) {
-  n = Math.min(20, Math.max(6, Number(n) || 8));
+  n = Math.min(40, Math.max(6, Number(n) || 8));
   const counts = settings.roleCounts;
   for (const k of Object.keys(counts)) if (!ROLES[k]) delete counts[k];
   const trimOne = () => {
@@ -473,10 +571,10 @@ function getPlannedPlayerCount() {
   if (sel.value === 'custom') {
     const inp = $('lobby-count-custom');
     const v = Number(inp ? inp.value : 0);
-    return v >= 6 && v <= 20 ? v : (lobbyMode === 'demo' ? demoPlayerCount : expectedPlayers);
+    return v >= 6 && v <= 40 ? v : (lobbyMode === 'demo' ? demoPlayerCount : expectedPlayers);
   }
   const v = Number(sel.value);
-  return v >= 6 && v <= 20 ? v : 8;
+  return v >= 6 && v <= 40 ? v : 8;
 }
 function setLobbyCountUI(n) {
   const sel = $('lobby-count'); if (!sel) return;
@@ -536,7 +634,9 @@ function lobbyRolesCheck(nOverride) {
   const villagers = counts.villager || 0;
   // Di luar mode manual, Warga mengisi sisa (tidak ada di roleCounts).
   const filler = settings.manual ? 0 : Math.max(0, n - total);
-  const wolves = (counts.werewolf || 0) + (counts.alpha || 0) + (counts.lone || 0) + (counts.cub || 0) + (counts.traitor || 0) + (counts.pollux || 0) + (counts.mirage || 0) + (counts.sorcerer || 0);
+  // Peringatan tim serigala terlalu besar hanya menghitung yang benar-benar membunuh
+  // (Werewolf/Alpha/Lone/Cub) — Traitor, Pollux, Mirage, Sorcerer tidak ikut membunuh.
+  const wolves = (counts.werewolf || 0) + (counts.alpha || 0) + (counts.lone || 0) + (counts.cub || 0);
   let msg = '', bad = false;
   if (settings.manual) {
     if (total !== n) { msg = `⛔ Total peran (${total}) belum sama dengan jumlah pemain (${n}).`; bad = true; }
@@ -745,7 +845,7 @@ $('lobby-count').onchange = e => {
 };
 const customCountInput = $('lobby-count-custom');
 if (customCountInput) customCountInput.onchange = () => {
-  const v = Math.min(20, Math.max(6, Number(customCountInput.value) || 12));
+  const v = Math.min(40, Math.max(6, Number(customCountInput.value) || 12));
   customCountInput.value = String(v);
   demoPlayerCount = v; expectedPlayers = v;
   if (settings.manual) normalizeManualCounts(v);
@@ -779,18 +879,9 @@ let roomFlipped = false; // kartu user sedang menampilkan peran (bukan "?")
 let roomDemoPlayers = null; // roster demo (nama + peran) yang sudah dibuat di Room
 const ROLE_EMOJI = { werewolf: '🐺', villager: '🧑', seer: '🔮', doctor: '🩺', witch: '🧪', hunter: '🏹', cupid: '💘', mayor: '👑', apprentice: '🎓', mason: '🧱', traitor: '😈', alpha: '🌕', lone: '🐺', lycan: '🌑', tanner: '🎭', guardian: '🛡️', sheriff: '🔫', investigator: '🕵️', castor: '👬', pollux: '👬', mirage: '🪞', sorcerer: '🧙', doppel: '🎭', serial: '🔪', blight: '🦠', survivor: '🛡️', lover: '💕', cub: '🐺' };
 
-function buildRoomExplainer() {
-  const rl = $('room-roles-list');
-  if (rl && !rl.dataset.built) {
-    rl.innerHTML = Object.keys(ROLES).map(r => `<div class="role-line"><b>${ROLE_EMOJI[r] || '•'} ${ROLES[r]}</b> — ${demoRoleDesc(r)}</div>`).join('');
-    rl.dataset.built = '1';
-  }
-  const el = $('room-events-list');
-  if (el && !el.dataset.built) {
-    el.innerHTML = Object.values(EVENTS).map(t => `<div class="role-line">${t}</div>`).join('');
-    el.dataset.built = '1';
-  }
-}
+// Panduan peran/event di Room kini lewat popup yang sama (tombol
+// "📖 Lihat Panduan" di Room) — daftar panjang inline sudah dihapus.
+function buildRoomExplainer() { /* tidak lagi membangun daftar panjang */ }
 // Peran user sendiri untuk dibalik di Room — TIDAK PERNAH peran pemain lain.
 // Demo: dari roomDemoPlayers. Multiplayer: dari state.me (server hanya
 // mengirim peranmu sendiri; daftar pemain tidak berisi peran siapa pun).
@@ -1616,7 +1707,7 @@ $('btn-again').onclick = () => { if (demo) { showLocalLobby('demo', null, true);
 // DEMO BERHENTI DAN MENUNGGU USER. Tidak ada lagi setTimeout yang
 // memajukan fase sendiri: reveal, event, aksi malam, diskusi, dan voting
 // semuanya menunggu klik user. Bot hanya jalan di gilirannya sendiri.
-const BOT_NAMES = ['Raka', 'Sari', 'Budi', 'Maya', 'Dimas', 'Lina', 'Joko', 'Putri', 'Andi', 'Nina', 'Fajar', 'Rudi', 'Sinta', 'Bambang', 'Dewi', 'Agus', 'Tono', 'Rina', 'Eko', 'Wulan', 'Yoga'];
+const BOT_NAMES = ['Raka', 'Sari', 'Budi', 'Maya', 'Dimas', 'Lina', 'Joko', 'Putri', 'Andi', 'Nina', 'Fajar', 'Rudi', 'Sinta', 'Bambang', 'Dewi', 'Agus', 'Tono', 'Rina', 'Eko', 'Wulan', 'Yoga', 'Rizky', 'Ayu', 'Bimo', 'Citra', 'Doni', 'Eka', 'Fitri', 'Gilang', 'Hana', 'Irfan', 'Kirana', 'Lukman', 'Nadia', 'Rangga', 'Salsa', 'Tari', 'Umar', 'Vina', 'Wahyu', 'Yuni', 'Zaki', 'Arif', 'Bella', 'Dedi', 'Ratna', 'Bagas'];
 const DEMO_WOLF_ROLES = ['werewolf', 'alpha', 'lone', 'cub']; // yang ikut voting pack
 const DEMO_WOLF_TEAM = ['werewolf', 'alpha', 'lone', 'cub', 'traitor', 'pollux', 'mirage', 'sorcerer']; // semua tim Werewolf (Bad Side)
 const DEMO_ROLE_TEAM = { werewolf: 'wolf', villager: 'village', seer: 'village', doctor: 'village', guardian: 'village', witch: 'village', hunter: 'village', cupid: 'village', lover: 'neutral', mayor: 'village', apprentice: 'village', mason: 'village', traitor: 'wolf', alpha: 'wolf', lone: 'solo', cub: 'wolf', lycan: 'village', tanner: 'solo', sheriff: 'village', investigator: 'village', castor: 'village', pollux: 'wolf', mirage: 'wolf', sorcerer: 'wolf', doppel: 'neutral', serial: 'neutral', blight: 'neutral', survivor: 'neutral' };
@@ -2893,7 +2984,7 @@ window.__werewolfRoom = {
   dealDisabled: () => $('btn-deal').disabled,
   roomVisible: () => !$('view-room').classList.contains('hidden'),
   gameVisible: () => !$('view-game').classList.contains('hidden'),
-  explainerBuilt: () => !!($('room-roles-list').children.length && $('room-events-list').children.length),
+  explainerBuilt: () => !!($('btn-guide-room') || $('btn-guide-home')),
   clickOwnRoomCard: () => { const c = document.querySelector('.room-card.me.flippable'); if (c) { c.click(); return true; } return false; },
   clickOtherRoomCard: () => { const c = document.querySelector('.room-card:not(.me)'); if (c) { c.click(); return true; } return false; },
   ownRoomRevealed: () => roomRevealed,

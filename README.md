@@ -59,11 +59,12 @@ werewolf-game/
 - **Setting peran manual** di lobby: host atur jumlah tiap peran
   dengan +/−, atau pakai preset Klasik / Lengkap / Chaos.
   Centang manual mengikuti preset yang dipilih; kalau kamu ubah
-  +/−, preset otomatis jadi Custom. Jumlah pemain 6–20
+  +/−, preset otomatis jadi Custom. Jumlah pemain 6–40
   (atau Custom untuk ketik sendiri). Warga mengisi sisa.
   Preset seimbang: peran khusus ikut bertambah kalau pemain
-  bertambah, Warga tidak pernah mendominasi (contoh 20 pemain:
-  Klasik 6 Warga, Lengkap 2 Warga, Chaos 2 Warga).
+  bertambah, Warga tidak pernah mendominasi (contoh 40 pemain:
+  Klasik 15 Warga, Lengkap 11 Warga, Chaos 6 Warga;
+  contoh 20 pemain: Klasik 6 Warga, Lengkap 2 Warga, Chaos 2 Warga).
   Validasi: total harus pas, minimal 1 Werewolf, minimal 2 Warga.
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   Werewolf, Peramal, Dokter, Witch, Voting. Diskusi terpisah
@@ -80,7 +81,7 @@ werewolf-game/
 - **Mode Narator (slot terpisah)**: di Lobby (⚙️ Pengaturan Room
   Master), centang "🎙️ Mode Narator — Berperan sebagai Narator" —
   pembuat room jadi Narator,
-  bukan pemain: tidak dihitung di slot 6–20, tidak dapat peran, tidak
+  bukan pemain: tidak dihitung di slot 6–40, tidak dapat peran, tidak
   bisa mati / vote. Narator melihat dashboard semua peran, tally vote
   pack, dan tally voting siang. Narator yang klik tombol **▶ Lanjut**
   untuk memajukan fase (Event → Malam → Pagi → Diskusi → Voting →
@@ -120,8 +121,8 @@ werewolf-game/
   pemain hidup tertua yang masih terhubung. Pemain putus bisa
   reconnect dengan nama + kode yang sama, peran dipertahankan.
   Room kosong dihapus setelah `ROOM_TTL_MIN` (default 30 menit).
-- **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–20), peran, dan timer, baru klik Mulai Demo. Mode Narator bisa dicentang di lobby demo juga — host jadi Narator (slot terpisah, tidak dapat peran), semua pemain diisi bot, dan Narator mengendalikan Lanjut + event (Random/Manual) dari Panel Narator, persis seperti di multiplayer.
-- **Room (ruang tunggu)**: setelah host selesai atur setting, semua pemain masuk Room — kartu pemain dalam grid (bukan daftar memanjang), masing-masing harus menekan **Siap**, dan ada penjelasan **Tentang Role** (15 peran) + **Event Malam** (8 event) supaya pemain baru tidak bingung. Tombol Bagi Peran baru aktif kalau semua sudah Siap; lalu ada animasi bagi kartu (tiap kartu berubah jadi "?"). Setelah itu tiap pemain **membalik kartunya sendiri** untuk melihat perannya — kartu pemain lain terkunci dan tidak pernah menampilkan peran mereka, server pun hanya mengirim peranmu sendiri. Kalau sudah melihat peranmu, host menekan **▶ Main** dan Ronde 1 dimulai.
+- **Mode Demo**: di client, main sendiri lawan bot tanpa server — masuk lobby dulu untuk atur jumlah pemain (6–40), peran, dan timer, baru klik Mulai Demo. Mode Narator bisa dicentang di lobby demo juga — host jadi Narator (slot terpisah, tidak dapat peran), semua pemain diisi bot, dan Narator mengendalikan Lanjut + event (Random/Manual) dari Panel Narator, persis seperti di multiplayer.
+- **Room (ruang tunggu)**: setelah host selesai atur setting, semua pemain masuk Room — kartu pemain dalam grid (bukan daftar memanjang), masing-masing harus menekan **Siap**, dan ada tombol **📖 Lihat Panduan** yang membuka popup Panduan Role & Event (28 peran • 13 event — bisa dicari, difilter per faksi, dan diklik untuk lihat detail) supaya pemain baru tidak bingung, tanpa daftar panjang di halaman. Tombol Bagi Peran baru aktif kalau semua sudah Siap; lalu ada animasi bagi kartu (tiap kartu berubah jadi "?"). Setelah itu tiap pemain **membalik kartunya sendiri** untuk melihat perannya — kartu pemain lain terkunci dan tidak pernah menampilkan peran mereka, server pun hanya mengirim peranmu sendiri. Kalau sudah melihat peranmu, host menekan **▶ Main** dan Ronde 1 dimulai.
 - **Game ringkas**: layar game berupa grid kotak pemain (bukan daftar memanjang) — **hijau = hidup, merah = mati**. Peranmu menempel di kotakmu sendiri: ketuk kotaknya untuk membalik kartu (animasi koin berputar) dan melihat peranmu lagi. Header besar hanya di homepage; di Lobby / Room / Game hanya ada header kecil 🐺 Werewolf di pojok kiri atas.
 
 - **13 event malam** (8 lama + 5 baru): Bulan Purnama, Kabut Tebal,
@@ -163,7 +164,7 @@ werewolf-game/
    - `PORT` — diisi otomatis Railway, jangan diisi manual.
    - `ROOM_TTL_MIN=30`
    - `MAX_ROOMS=200`
-   - `MAX_PLAYERS_PER_ROOM=20`
+   - `MAX_PLAYERS_PER_ROOM=40`
 4. Deploy. Catat domain-nya, contoh:
    `https://werewolf-server-abc123.up.railway.app`
 5. Cek health: buka `https://<domain-railway>/health`

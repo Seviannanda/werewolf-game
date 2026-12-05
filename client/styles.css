@@ -208,8 +208,10 @@ li.dead span:first-child{text-decoration:line-through}
 .room-info{margin-top:16px; border-top:1px solid var(--line-soft); padding-top:12px}
 .room-info details{background:rgba(255,255,255,.04); border:1px solid var(--line-soft); border-radius:14px; padding:10px 12px; margin-bottom:8px}
 .room-info summary{cursor:pointer; font-weight:700; font-size:15px}
-.room-info .role-line{font-size:14px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.05)}
-.room-info .role-line:last-child{border-bottom:0}
+.guide-teaser{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line-soft);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.03)}
+.guide-teaser b{font-size:14px}
+.guide-teaser .hint{margin:2px 0 0;font-size:12px}
+.guide-teaser button{flex-shrink:0;white-space:nowrap}
 #deal-status{font-weight:700; color:var(--gold-soft); text-align:center}
 /* Game */
 .topbar{
@@ -675,3 +677,23 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 .wolf-tally{background:rgba(220,38,38,.14);border:1px solid rgba(248,113,113,.5);border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px;color:#fecaca}
 .narr-msg{background:rgba(245,158,11,.18) !important;border:1px solid rgba(245,158,11,.55) !important}
 .narr-msg b{color:#fde68a !important}
+
+/* ---- Panduan Role & Event (modal popup) ---- */
+.guide-card{max-width:560px}
+#guide-search{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--text);font-size:15px;margin:6px 0 10px}
+#guide-search:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.guide-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.guide-pill{flex:1 1 auto;min-height:36px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;padding:6px 10px;white-space:nowrap}
+.guide-pill.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+#guide-count{margin:0 0 8px;font-size:12px}
+.guide-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.guide-card-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-soft);background:rgba(255,255,255,.04);color:var(--text);cursor:pointer;font-size:14px}
+.guide-card-item:hover{border-color:var(--accent);background:rgba(139,92,246,.15)}
+.guide-card-emoji{font-size:20px;line-height:1}
+.guide-card-name{font-weight:700}
+.guide-card-fac{font-size:11px;color:var(--faint)}
+.guide-detail h3{margin:14px 0 6px;font-size:19px}
+.guide-detail p{color:var(--text);line-height:1.55;font-size:14px}
+.guide-faction{display:inline-block;background:rgba(139,92,246,.25);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:#e9d5ff}
+.guide-how h3{margin:20px 0 8px}
+@media (max-width:520px){.guide-grid{grid-template-columns:repeat(2,1fr)}.guide-teaser{flex-direction:column;align-items:stretch}.guide-teaser button{width:100%}}

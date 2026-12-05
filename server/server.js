@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 const PORT = Number(process.env.PORT || 8080);
 const ROOM_TTL_MIN = Number(process.env.ROOM_TTL_MIN || 30);
 const MAX_ROOMS = Number(process.env.MAX_ROOMS || 200);
-const MAX_PLAYERS = Number(process.env.MAX_PLAYERS_PER_ROOM || 20);
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS_PER_ROOM || 40);
 const CODE_LEN = 4;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1, L
 
@@ -20,8 +20,8 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1, L
 const ROLES = {
   // team: 'wolf' = Bad Side | 'village' = Good Side | 'solo'/'neutral' = Neutral
   // night: kunci langkah malam. null = tidak ada aksi malam (atau aksi kapan saja, cth. Sheriff).
-  werewolf:     { name: 'Werewolf',        team: 'wolf',    night: 'werewolf', max: 6,  desc: 'Tiap malam pilih 1 korban bersama pack (voting mayoritas). Malam 1 belum saling tahu.' },
-  villager:     { name: 'Warga',           team: 'village', night: null,       max: 20, desc: 'Tanpa kekuatan. Menang lewat diskusi dan voting.' },
+  werewolf:     { name: 'Werewolf',        team: 'wolf',    night: 'werewolf', max: 8,  desc: 'Tiap malam pilih 1 korban bersama pack (voting mayoritas). Malam 1 belum saling tahu.' },
+  villager:     { name: 'Warga',           team: 'village', night: null,       max: 40, desc: 'Tanpa kekuatan. Menang lewat diskusi dan voting.' },
   seer:         { name: 'Peramal',         team: 'village', night: 'seer',     max: 1,  desc: 'Tiap malam cek 1 pemain: kubunya Good / Bad / Neutral. Mayor langsung teridentifikasi.' },
   doctor:       { name: 'Dokter',          team: 'village', night: 'doctor',   max: 1,  desc: 'Moderator membisikkan daftar korban malam itu; Dokter pilih 1 nama untuk diselamatkan.' },
   guardian:     { name: 'Guardian',        team: 'village', night: 'guardian', max: 1,  desc: 'Lindungi 1 pemain dari serangan malam. Malam 1 diberi tahu siapa Mayor.' },
@@ -124,14 +124,14 @@ const NARRATION = {
 };
 const EVENT_KEYS = Object.keys(EVENTS);
 
-function wolfCountFor(n) { return n >= 17 ? 4 : n >= 13 ? 3 : 2; }
-// Distribusi preset yang diskalakan ke jumlah pemain (6–20).
+function wolfCountFor(n) { return n >= 37 ? 8 : n >= 33 ? 7 : n >= 27 ? 6 : n >= 21 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : 2; }
+// Distribusi preset yang diskalakan ke jumlah pemain (6–40).
 // Harus sama dengan presetCounts() di client/game.js.
 // Prinsip: peran khusus ikut bertambah seiring pemain bertambah, Warga hanya
 // pengisi sisa dan tidak pernah mendominasi (Klasik ~30-40%, Lengkap
 // ~20-35%, Chaos ~12-25%; selalu minimal 2 Warga).
 function presetCounts(preset, n) {
-  n = Math.min(20, Math.max(6, Number(n) || 8));
+  n = Math.min(40, Math.max(6, Number(n) || 8));
   let c;
   if (preset === 'lengkap') {
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
@@ -147,6 +147,12 @@ function presetCounts(preset, n) {
     if (n >= 16) c.mason = 2;
     if (n >= 18) { c.castor = 1; c.pollux = 1; }
     if (n >= 19) c.survivor = 1;
+    if (n >= 21) c.lover = 1;
+    if (n >= 24) c.mason = 3;
+    if (n >= 26) c.doppel = 1;
+    if (n >= 30) c.serial = 1;
+    if (n >= 34) c.blight = 1;
+    if (n >= 38) c.lone = 1;
   } else if (preset === 'chaos') {
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
     if (n >= 7) c.witch = 1;
@@ -172,6 +178,7 @@ function presetCounts(preset, n) {
     if (n >= 19) c.investigator = 1;
     if (n >= 20) c.lover = 1;
     if (n >= 20) c.survivor = 1;
+    if (n >= 22) { c.castor = 1; c.pollux = 1; }
   } else {
     // Klasik: hanya peran inti desa, tapi tetap bertambah seiring pemain.
     c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
@@ -183,13 +190,19 @@ function presetCounts(preset, n) {
     if (n >= 15) c.mason = 1;
     if (n >= 16) c.sheriff = 1;
     if (n >= 17) c.mason = 2;
+    if (n >= 21) c.cupid = 1;
+    if (n >= 22) c.investigator = 1;
+    if (n >= 24) c.mason = 3;
+    if (n >= 26) c.lover = 1;
+    if (n >= 28) c.survivor = 1;
+    if (n >= 30) { c.castor = 1; c.pollux = 1; }
   }
   // Jaga minimal 2 Warga: pangkas peran paling tidak penting dulu.
   const specials = Object.entries(c).reduce((a, [, v]) => a + (v || 0), 0);
   if (n - specials < 2) {
     // Pangkas peran utilitas desa dulu (Mason, Sheriff, …) supaya peran
     // eksotis khas tiap preset (Lone, Cub, Mirage, Blight, Doppel, …)
-    // tetap ada walau pemain 20 — Warga minimal 2 selalu dijaga.
+    // tetap ada walau pemain 40 — Warga minimal 2 selalu dijaga.
     const trim = ['mason', 'sheriff', 'apprentice', 'guardian', 'mayor', 'cupid', 'hunter', 'tanner', 'lycan', 'traitor', 'witch', 'investigator', 'survivor', 'lover', 'doppel', 'blight', 'sorcerer', 'mirage', 'cub', 'lone', 'serial'];
     let over = specials - (n - 2);
     for (const r of trim) { while (over > 0 && (c[r] || 0) > 0) { c[r]--; over--; } if (over <= 0) break; }
@@ -298,7 +311,7 @@ function createRoom(hostWs, name, settings) {
   };
   rooms.set(code, room);
   // Mode Narator: pembuat room jadi Narator — BUKAN pemain. Dia tidak
-  // dihitung di slot 6–20, tidak dapat peran, tidak bisa mati / vote.
+  // dihitung di slot 6–40, tidak dapat peran, tidak bisa mati / vote.
   if (room.settings.narratorMode) {
     const narr = { id: uid(), name: String(name || 'Narator').slice(0, 20), ws: hostWs };
     room.narrator = narr;
@@ -340,7 +353,7 @@ function addPlayer(room, ws, name, isHost) {
 }
 // Berperan sebagai Narator di Lobby (hanya di fase lobby): host yang
 // tadinya pemain jadi Narator — slot terpisah, bukan pemain, tidak
-// dihitung di slot 6–20, tidak dapat peran — atau sebaliknya, Narator
+// dihitung di slot 6–40, tidak dapat peran — atau sebaliknya, Narator
 // kembali jadi pemain biasa (Room Master lagi).
 function convertToNarrator(room, player) {
   const narr = { id: uid(), name: player.name, ws: player.ws };
@@ -376,7 +389,7 @@ function buildRoleList(room) {
     if (list.length > n) list = list.slice(0, n); // kelebihan dipotong dari akhir (bukan Werewolf)
     return shuffle(list);
   }
-  // Preset: distribusi diskalakan ke jumlah pemain (6–20).
+  // Preset: distribusi diskalakan ke jumlah pemain (6–40).
   const counts = presetCounts(room.settings.preset === 'custom' ? 'klasik' : room.settings.preset, n);
   let list = [];
   for (const [role, c] of Object.entries(counts)) for (let i = 0; i < c; i++) list.push(role);
