@@ -77,6 +77,21 @@ werewolf-game/
   terputus / AFK, timer tetap jalan sebagai pengaman dan Narator bisa
   reconnect dengan nama + kode yang sama. Tanpa Mode Narator, game
   jalan otomatis pakai timer seperti biasa.
+- **History Narator (3 tab di Panel Narator)**: Panel Narator berisi
+  3 tab — 📜 Naskah (naskah fase + pilihan event manual), 🕘 History
+  (timeline aksi tiap ronde), 👥 Peran (dashboard semua peran). Hanya
+  satu isi yang kebuka supaya panel tetap pendek; tombol **▶ Lanjut
+  ke Fase Berikutnya** selalu ada di bawah dan tidak ikut ganti pas
+  pindah tab. History hanya Narator yang melihatnya (pemain biasa
+  tidak pernah menerima field ini): vote pack Werewolf (siapa vote
+  siapa, tally, hasil mayoritas / undian seri), Witch (heal / racun),
+  Peramal (siapa dicek, hasilnya), Dokter, Cupid, Alpha, Pemburu,
+  event (manual / acak), korban pagi, dan voting siang (siapa vote
+  siapa, total, abstain). Tiap ronde ada kalimat cerita siap baca
+  yang disarankan, dengan tombol **📋 Salin naskah** (copy untuk
+  WA / Discord) dan **📢 Umumkan ke desa** (kirim sebagai pengumuman
+  Narator berbadge emas). History tercatat di Mode Demo (aksi bot)
+  maupun multiplayer (aksi pemain asli, dari server).
 - **Anti-bot ringan (0 KB di HP)**: kode room + rate limit
   (maks 5x join gagal → cooldown 1 menit) + rate limit pesan
   (30 pesan / 10 detik) + Cloudflare di depan. Tanpa CAPTCHA

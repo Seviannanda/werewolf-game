@@ -153,29 +153,40 @@
     <!-- Hasil akhir PALING ATAS: banner pemenang tampil pertama, bukan di
          bawah chat/log. Warna + ikon beda untuk tiap jenis kemenangan. -->
     <div id="end-box" class="end-banner hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
-    <!-- Panel Narator: hanya tampil kalau kamu Narator. Isinya naskah yang
-         dibacakan, SATU tombol Lanjut (memajukan fase), pilihan event
-         manual, dan dashboard semua peran. Tombol "Lewati Timer" dihapus
-         2026-12-05: kerjanya sama persis dengan Lanjut (keduanya menjalankan
-         callback timer yang sama), jadi tombol dobel itu membingungkan.
-         Vote Werewolf yang seri DIUNDI ACAK oleh server/demo, bukan dipilih
-         Narator — jadi tidak ada lagi pemecah seri di panel ini. -->
+    <!-- Panel Narator: hanya tampil kalau kamu Narator. 3 tab di dalam
+         panel (Naskah / History / Peran) — hanya SATU isi yang kebuka
+         supaya panel tetap pendek dan tidak menuhin layar. Tombol Lanjut
+         tetap di bawah dan tidak ikut ganti pas pindah tab. Tab History
+         berisi timeline aksi tiap ronde (vote WW, Witch, Peramal, korban
+         pagi, voting siang) + kalimat cerita siap baca — hanya Narator
+         yang melihatnya. Pilihan event manual hanya muncul di tab Naskah
+         saat fase 'event'. Vote Werewolf yang seri DIUNDI ACAK oleh
+         server/demo, bukan dipilih Narator. -->
     <div id="narrator-panel" class="narrator-panel hidden">
       <h3>🎙️ Panel Narator</h3>
-      <p id="narr-script" class="narr-script"></p>
-      <div id="narr-event-pick" class="hidden">
-        <h4>🎲 Pilih event malam ini</h4>
-        <div id="narr-event-grid" class="event-pick-grid"></div>
+      <div class="narr-tabs" role="tablist">
+        <button id="narr-tab-script" class="narr-tab active" type="button">📜 Naskah</button>
+        <button id="narr-tab-history" class="narr-tab" type="button">🕘 History</button>
+        <button id="narr-tab-roles" class="narr-tab" type="button">👥 Peran</button>
+      </div>
+      <div id="narr-body-script" class="narr-tab-body">
+        <p id="narr-script" class="narr-script"></p>
+        <div id="narr-event-pick" class="hidden">
+          <h4>🎲 Pilih event malam ini</h4>
+          <div id="narr-event-grid" class="event-pick-grid"></div>
+        </div>
+      </div>
+      <div id="narr-body-history" class="narr-tab-body hidden">
+        <div id="narr-history"></div>
+      </div>
+      <div id="narr-body-roles" class="narr-tab-body hidden">
+        <div id="narr-roles"></div>
+        <div id="narr-tally"></div>
       </div>
       <div class="row">
         <button id="btn-narr-next" class="primary" type="button">▶ Lanjut ke Fase Berikutnya</button>
       </div>
       <p id="narr-next-hint" class="hint narr-hint">Lanjut = pindah ke fase berikutnya sekarang. Timer di atas hanya pengaman — kalau kamu tidak klik, fase lanjut sendiri saat timer habis.</p>
-      <details id="narr-dashboard">
-        <summary>👁️ Dashboard — semua peran</summary>
-        <div id="narr-roles"></div>
-        <div id="narr-tally"></div>
-      </details>
     </div>
     <!-- Baris info ATAS yang konsisten di semua fase: kiri Pesan terakhir,
          kanan Event — selalu bersebelahan, tidak pernah menumpuk

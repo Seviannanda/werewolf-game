@@ -657,7 +657,21 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 .event-pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .event-pick-grid button{min-height:44px;font-size:13px}
 .narr-role-line{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(245,158,11,.25);font-size:14px}
-#narr-dashboard summary{cursor:pointer;font-weight:700;margin-top:10px}
+/* Tab Panel Narator: 3 pill (Naskah / History / Peran). Hanya satu isi
+   yang kebuka supaya panel tetap pendek — Lanjut tetap di bawah. */
+.narr-tabs{display:flex;gap:6px;margin:2px 0 10px}
+.narr-tab{flex:1;min-height:38px;border-radius:999px;border:1px solid rgba(245,158,11,.6);background:transparent;color:#fde68a;font-weight:700;font-size:13px;cursor:pointer}
+.narr-tab.active{background:#f59e0b;color:#1f1005;border-color:#f59e0b}
+.narr-tab-body{margin-bottom:4px}
+.narr-hist-empty{color:#fde68a;opacity:.85;font-size:13px;margin:4px 0}
+.hist-round{border:1px solid rgba(245,158,11,.35);border-radius:10px;margin-bottom:8px;background:rgba(0,0,0,.25)}
+.hist-round summary{cursor:pointer;font-weight:700;color:#fde68a;padding:8px 10px;font-size:13px}
+.hist-line{font-size:13px;line-height:1.45;padding:5px 10px;border-top:1px solid rgba(245,158,11,.18);color:#fef3c7}
+.hist-line b{color:#fde68a}
+.story-box{background:#fff7d6;color:#3b2200;border-radius:10px;padding:9px 10px;margin:8px 10px 10px}
+.story-box .story-text{font-style:italic;font-size:13px;line-height:1.5}
+.story-box .row{display:flex;gap:6px;margin-top:8px}
+.story-box .row button{flex:1;min-height:36px;font-size:12px}
 .wolf-tally{background:rgba(220,38,38,.14);border:1px solid rgba(248,113,113,.5);border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px;color:#fecaca}
 .narr-msg{background:rgba(245,158,11,.18) !important;border:1px solid rgba(245,158,11,.55) !important}
 .narr-msg b{color:#fde68a !important}
