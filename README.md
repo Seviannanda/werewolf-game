@@ -44,6 +44,9 @@ werewolf-game/
   Centang manual mengikuti preset yang dipilih; kalau kamu ubah
   +/−, preset otomatis jadi Custom. Jumlah pemain 6–20
   (atau Custom untuk ketik sendiri). Warga mengisi sisa.
+  Preset seimbang: peran khusus ikut bertambah kalau pemain
+  bertambah, Warga tidak pernah mendominasi (contoh 20 pemain:
+  Klasik 8 Warga, Lengkap 7 Warga, Chaos 3 Warga).
   Validasi: total harus pas, minimal 1 Werewolf.
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   Werewolf, Peramal, Dokter, Witch, Voting. Diskusi terpisah

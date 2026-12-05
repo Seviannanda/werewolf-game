@@ -55,11 +55,14 @@ let demoPlayerCount = 8;
 let expectedPlayers = 8; // rencana jumlah pemain multiplayer — validasi peran memakai angka ini, bukan jumlah yang sudah join
 let lobbyCode = '';
 function makeLobbyCode() { const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)]; return c; }
-function wolfCountFor(n) { return n >= 18 ? 4 : n >= 13 ? 3 : 2; }
+function wolfCountFor(n) { return n >= 17 ? 4 : n >= 13 ? 3 : 2; }
 // Distribusi preset yang diskalakan ke jumlah pemain (6–20).
-// Klasik: hanya Werewolf + Peramal + Dokter, sisanya Warga.
-// Lengkap: peran desa ditambah bertahap seiring pemain bertambah.
-// Chaos: peran solo / tim Werewolf ditambah bertahap; selalu sisakan >=2 Warga.
+// Prinsip: peran khusus ikut bertambah seiring pemain bertambah, Warga hanya
+// pengisi sisa dan tidak pernah mendominasi. Target Warga: Klasik ~30-40%,
+// Lengkap ~20-35%, Chaos ~12-25% (selalu minimal 2 Warga).
+// Klasik: peran inti desa saja. Lengkap: Klasik + Cupid, peran masuk lebih
+// cepat. Chaos: peran solo & tim serigala (Tanner, Pengkhianat, Lycan,
+// Alpha, Lone Wolf); Alpha menggantikan 1 Werewolf biasa, Lone Wolf tambahan.
 function presetCounts(preset, n) {
   n = Math.min(20, Math.max(6, Number(n) || 8));
   if (preset === 'lengkap') {
@@ -69,7 +72,8 @@ function presetCounts(preset, n) {
     if (n >= 9) c.cupid = 1;
     if (n >= 10) c.mayor = 1;
     if (n >= 12) c.apprentice = 1;
-    if (n >= 14) c.mason = 2;
+    if (n >= 14) c.mason = 1;
+    if (n >= 15) c.mason = 2;
     return c;
   }
   if (preset === 'chaos') {
@@ -80,12 +84,23 @@ function presetCounts(preset, n) {
     if (n >= 10) c.cupid = 1;
     if (n >= 11) c.minion = 1;
     if (n >= 12) c.lycan = 1;
-    if (n >= 14) c.alpha = 1;
+    if (n >= 13) c.apprentice = 1;
+    if (n >= 14) { c.alpha = 1; c.werewolf = Math.max(1, c.werewolf - 1); }
+    if (n >= 15) c.mason = 1;
     if (n >= 16) c.lone = 1;
+    if (n >= 17) c.mason = 2;
     if (n >= 18) c.mayor = 1;
     return c;
   }
-  return { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+  // Klasik: hanya peran inti desa, tapi tetap bertambah seiring pemain.
+  const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+  if (n >= 7) c.witch = 1;
+  if (n >= 8) c.hunter = 1;
+  if (n >= 10) c.mayor = 1;
+  if (n >= 14) c.apprentice = 1;
+  if (n >= 15) c.mason = 1;
+  if (n >= 17) c.mason = 2;
+  return c;
 }
 function countsMatchPreset(counts, preset, n) {
   const want = presetCounts(preset, n);
@@ -269,7 +284,7 @@ function renderTimers() {
   $('timers').innerHTML = TIMER_DEFS.map(([k, label, def]) => {
     const v = settings.timers[k];
     const max = k === 'discussion' ? 180 : 60, min = k === 'discussion' ? 60 : 5;
-    return `<div class="timer-row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="5" value="${v}" data-timer="${k}"><b>${v} dtk</b></div>`;
+    return `<div class="timer-row timer-setting"><span class="timer-label">${label}</span><input type="range" min="${min}" max="${max}" step="5" value="${v}" data-timer="${k}"><b class="timer-value">${v} dtk</b></div>`;
   }).join('');
   document.querySelectorAll('[data-timer]').forEach(el => el.oninput = () => {
     settings.timers[el.dataset.timer] = Number(el.value);

@@ -50,9 +50,12 @@ const EVENTS = {
 };
 const EVENT_KEYS = Object.keys(EVENTS);
 
-function wolfCountFor(n) { return n >= 18 ? 4 : n >= 13 ? 3 : 2; }
+function wolfCountFor(n) { return n >= 17 ? 4 : n >= 13 ? 3 : 2; }
 // Distribusi preset yang diskalakan ke jumlah pemain (6–20).
 // Harus sama dengan presetCounts() di client/game.js.
+// Prinsip: peran khusus ikut bertambah seiring pemain bertambah, Warga hanya
+// pengisi sisa dan tidak pernah mendominasi (Klasik ~30-40%, Lengkap
+// ~20-35%, Chaos ~12-25%; selalu minimal 2 Warga).
 function presetCounts(preset, n) {
   n = Math.min(20, Math.max(6, Number(n) || 8));
   if (preset === 'lengkap') {
@@ -62,7 +65,8 @@ function presetCounts(preset, n) {
     if (n >= 9) c.cupid = 1;
     if (n >= 10) c.mayor = 1;
     if (n >= 12) c.apprentice = 1;
-    if (n >= 14) c.mason = 2;
+    if (n >= 14) c.mason = 1;
+    if (n >= 15) c.mason = 2;
     return c;
   }
   if (preset === 'chaos') {
@@ -73,12 +77,23 @@ function presetCounts(preset, n) {
     if (n >= 10) c.cupid = 1;
     if (n >= 11) c.minion = 1;
     if (n >= 12) c.lycan = 1;
-    if (n >= 14) c.alpha = 1;
+    if (n >= 13) c.apprentice = 1;
+    if (n >= 14) { c.alpha = 1; c.werewolf = Math.max(1, c.werewolf - 1); }
+    if (n >= 15) c.mason = 1;
     if (n >= 16) c.lone = 1;
+    if (n >= 17) c.mason = 2;
     if (n >= 18) c.mayor = 1;
     return c;
   }
-  return { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+  // Klasik: hanya peran inti desa, tapi tetap bertambah seiring pemain.
+  const c = { werewolf: wolfCountFor(n), seer: 1, doctor: 1 };
+  if (n >= 7) c.witch = 1;
+  if (n >= 8) c.hunter = 1;
+  if (n >= 10) c.mayor = 1;
+  if (n >= 14) c.apprentice = 1;
+  if (n >= 15) c.mason = 1;
+  if (n >= 17) c.mason = 2;
+  return c;
 }
 const DEFAULT_TIMERS = { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 };
 const TIMER_MIN = 5, TIMER_MAX = 60; // voting & aksi malam: 5 detik - 1 menit

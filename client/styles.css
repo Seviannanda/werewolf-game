@@ -159,6 +159,21 @@ li.dead span:first-child{text-decoration:line-through}
 .timer-row input{width:150px; min-height:0; margin:0; padding:0; accent-color:#8b5cf6}
 .timer-row b{color:var(--gold-soft); min-width:56px; text-align:right}
 .timer-row button{min-height:38px; padding:6px 13px; box-shadow:none}
+/* Bagian timer dirapikan dan dipusatkan: judul & preset timer di tengah,
+   tiap baris timer lebarnya sama dan rata — label kiri (kolom tetap),
+   slider di tengah (fleksibel), nilai kanan (kolom tetap). */
+.timer-title{text-align:center}
+.timer-preset-label{display:block; max-width:440px; margin:0 auto}
+#timers{max-width:440px; margin:0 auto}
+.timer-setting{display:grid; grid-template-columns:150px 1fr 64px; gap:12px}
+.timer-setting .timer-label{text-align:left}
+.timer-setting input{width:100%; min-width:0}
+.timer-setting .timer-value{min-width:64px}
+#lobby-estimate, #lobby-validation{text-align:center}
+@media (max-width:420px){
+  .timer-setting{grid-template-columns:118px 1fr 56px; gap:8px}
+  .timer-setting .timer-value{min-width:56px; font-size:14px}
+}
 #role-manual{margin-top:6px}
 /* Game */
 .topbar{
