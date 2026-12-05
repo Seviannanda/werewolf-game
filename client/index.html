@@ -27,6 +27,7 @@
     <h2>🌙 Mulai main</h2>
     <p>Buat room, bagi kode ke temanmu, dan cari tahu siapa Werewolf-nya sebelum desa habis.</p>
     <label>Namamu <input id="name" maxlength="20" placeholder="cth: Nanda" autocomplete="off"></label>
+    <label class="narr-check"><input type="checkbox" id="narrator-mode"> 🎙️ Mode Narator — aku jadi Narator (tidak ikut main, aku yang klik Lanjut &amp; pilih event)</label>
     <div class="row">
       <button id="btn-create" class="primary">🐺 Buat Room</button>
       <button id="btn-demo" class="ghost">🤖 Mode Demo (lawan bot)</button>
@@ -79,6 +80,15 @@
           <option value="custom">Custom</option>
         </select>
       </label>
+      <div id="narrator-settings" class="hidden">
+        <p class="hint">🎙️ <b>Mode Narator aktif</b> — pembuat room jadi Narator (tidak ikut main, tidak dihitung di slot pemain).</p>
+        <label>Event tiap ronde
+          <select id="event-mode">
+            <option value="random" selected>🎲 Random — event diundi otomatis</option>
+            <option value="manual">🎙️ Manual — Narator memilih event tiap ronde</option>
+          </select>
+        </label>
+      </div>
       <label><input type="checkbox" id="manual"> Setting peran manual</label>
       <p class="hint">Centang manual: hitungan di bawah mengikuti preset yang dipilih. Kalau kamu ubah +/−, preset otomatis jadi Custom. Total peran otomatis sama dengan jumlah pemain — Warga mengisi sisa.</p>
       <div id="role-manual" class="hidden"></div>
@@ -107,6 +117,7 @@
   <section id="view-room" class="card hidden">
     <h2>🚪 Room</h2>
     <p id="room-mode" class="hint">Menunggu pemain lain…</p>
+    <div id="narrator-card" class="narrator-card hidden"></div>
     <div class="code-box"><span id="room-code-2"></span><button id="btn-copy-2" class="ghost small">📋 Salin kode</button></div>
     <p id="room-ready-line" class="hint"></p>
     <div id="room-grid" class="room-grid"></div>
@@ -138,6 +149,31 @@
     <!-- Hasil akhir PALING ATAS: banner pemenang tampil pertama, bukan di
          bawah chat/log. Warna + ikon beda untuk tiap jenis kemenangan. -->
     <div id="end-box" class="end-banner hidden"><h2 id="win-title"></h2><p id="win-text"></p><div id="all-roles"></div><button id="btn-again" class="primary">🔄 Main Lagi</button></div>
+    <!-- Panel Narator: hanya tampil kalau kamu Narator. Isinya naskah yang
+         dibacakan, tombol Lanjut (memajukan fase), Lewati Timer, pilihan
+         event manual, pemecah seri vote Werewolf, dan dashboard semua peran. -->
+    <div id="narrator-panel" class="narrator-panel hidden">
+      <h3>🎙️ Panel Narator</h3>
+      <p id="narr-script" class="narr-script"></p>
+      <div id="narr-event-pick" class="hidden">
+        <h4>🎲 Pilih event malam ini</h4>
+        <div id="narr-event-grid" class="event-pick-grid"></div>
+      </div>
+      <div id="narr-tiebreak" class="hidden">
+        <h4>⚖️ Vote Werewolf seri — pilih siapa yang dimakan</h4>
+        <div id="narr-tiebreak-grid" class="event-pick-grid"></div>
+        <button id="btn-narr-tie-none" class="ghost" type="button">Tidak ada korban malam ini</button>
+      </div>
+      <div class="row">
+        <button id="btn-narr-next" class="primary" type="button">▶ Lanjut</button>
+        <button id="btn-narr-skip-timer" class="ghost" type="button">⏭ Lewati Timer</button>
+      </div>
+      <details id="narr-dashboard">
+        <summary>👁️ Dashboard — semua peran</summary>
+        <div id="narr-roles"></div>
+        <div id="narr-tally"></div>
+      </details>
+    </div>
     <!-- Baris info ATAS yang konsisten di semua fase: kiri Pesan terakhir,
          kanan Event — selalu bersebelahan, tidak pernah menumpuk
          atas-bawah. Di bawah pasangan ini ada kartu #phase-msg (pesan fase
@@ -171,7 +207,7 @@
          supaya user sempat membaca siapa yang mati semalam. -->
     <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p><div class="turn-progress"><div id="dawn-bar"></div></div><p id="dawn-count" class="dawn-count"></p><button id="btn-dawn-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
-    <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div>
+    <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="wolf-tally" class="wolf-tally hidden"></div><div id="night-targets"></div>
       <div class="pick-skip-row"><button id="btn-night-skip" class="skip-btn" type="button">⏭ Lewati — tidak pilih siapa-siapa</button></div>
       <div id="night-confirm" class="hidden">
         <p id="night-picked-text"></p>

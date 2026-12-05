@@ -51,11 +51,29 @@ werewolf-game/
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   Werewolf, Peramal, Dokter, Witch, Voting. Diskusi terpisah
   1–3 menit. Preset: Kilat / Normal / Santai.
-- **Event acak tiap malam (8)**: Bulan Purnama, Kabut Tebal,
-  Gerhana Bulan, Anjing Desa Menggonggong, Badai Petir, Wabah,
-  Pasar Gelap, Malam Sunyi. Diundi tiap malam (malam pertama
-  tanpa event). Pasar Gelap: Witch dapat 1 ramuan ekstra;
-  kalau tidak ada Witch di game, Dokter bisa lindungi 2 pemain.
+- **Voting pack Werewolf (mayoritas)**: tiap malam, semua serigala
+  hidup (Werewolf, Alpha, Lone Wolf — Pengkhianat tidak ikut) memberi
+  vote 1 korban (2 korban saat Bulan Purnama) lewat picker dua langkah
+  (pilih dulu, lalu ✅ Konfirmasi — bisa diubah sebelum semua vote
+  masuk). Tally live hanya terlihat di dalam pack. Suara terbanyak
+  menang; kalau semua serigala sudah vote langsung dihitung, kalau
+  timer habis dihitung vote yang sudah masuk. Seri = tidak ada korban,
+  kecuali Mode Narator aktif — Narator yang memilih di antara yang seri.
+- **Mode Narator (slot terpisah)**: di homepage, centang
+  "🎙️ Mode Narator" sebelum Buat Room — pembuat room jadi Narator,
+  bukan pemain: tidak dihitung di slot 6–20, tidak dapat peran, tidak
+  bisa mati / vote. Narator melihat dashboard semua peran, tally vote
+  pack, dan tally voting siang. Narator yang klik tombol **▶ Lanjut**
+  untuk memajukan fase (Event → Malam → Pagi → Diskusi → Voting →
+  Hasil → Ronde berikut), dengan naskah yang disarankan tiap fase untuk
+  dibacakan di WA call / Discord. Event tiap ronde bisa **Random**
+  (diundi otomatis) atau **Manual** (Narator memilih 1 dari 8 event
+  sebelum malam dimulai; kalau tidak memilih sampai timer habis,
+  fallback Random). Narator juga bisa **Lewati Timer** dan mengirim
+  pengumuman di chat desa dengan badge emas "Narator". Kalau Narator
+  terputus / AFK, timer tetap jalan sebagai pengaman dan Narator bisa
+  reconnect dengan nama + kode yang sama. Tanpa Mode Narator, game
+  jalan otomatis pakai timer seperti biasa.
 - **Anti-bot ringan (0 KB di HP)**: kode room + rate limit
   (maks 5x join gagal → cooldown 1 menit) + rate limit pesan
   (30 pesan / 10 detik) + Cloudflare di depan. Tanpa CAPTCHA

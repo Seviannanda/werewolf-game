@@ -105,12 +105,19 @@ function demoApplyNightPick(step, ids, skipped) {
   const n = demo.night;
   if (skipped) ids = [];
   if (step === 'werewolf') {
+    // Vote user dicatat di demo.wolfVotes (bot sudah vote duluan).
+    // Kalau belum semua serigala vote, tunggu — jangan lanjut dulu.
     const valid = ids.filter(id => {
       const p = demo.players.find(x => x.id === id);
       return p && p.alive && !DEMO_WOLF_ROLES.includes(p.role) && p.role !== 'minion';
     });
     if (ids.length && !valid.length) { err('Tidak bisa menyerang sesama tim Werewolf.'); return; }
-    n.wolfChoice = valid;
+    demo.wolfVotes = demo.wolfVotes || {};
+    demo.wolfVotes['me'] = valid;
+    demoUpdateWolfTally();
+    const total = demo.players.filter(p => p.alive && DEMO_WOLF_ROLES.includes(p.role)).length;
+    if (Object.keys(demo.wolfVotes).length < total) { err(''); renderDemo(); return; }
+    demoFinalizeWolfVote();
   } else if (step === 'cupid') {
     n.cupidChoice = ids.slice(0, 2);
   } else if (step === 'seer') {
@@ -142,7 +149,8 @@ function demoApplyNightPick(step, ids, skipped) {
   err('');
   demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
 }
-let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
+let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 }, narratorMode: false, eventMode: 'random' };
+let isNarrator = false; // true kalau koneksi ini adalah Narator (bukan pemain)
 
 function setTopPhase(t) { const el = $('tb-phase'); if (el) el.textContent = t || ''; }
 // Warna background mengikuti fase, transisi halus 1 detik di CSS:
@@ -192,7 +200,9 @@ function renderChatLog() {
   let msgs = [];
   if (demo) msgs = chatTab === 'wolf' ? (demo.wolfChat || []) : demo.chat;
   else if (state) msgs = chatTab === 'wolf' ? (state.wolfChat || []) : (state.chat || []);
-  logEl.innerHTML = msgs.map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join('') || '<div class="hint">Belum ada chat.</div>';
+  logEl.innerHTML = msgs.map(c => c.narrator
+    ? `<div class="narr-msg"><b>🎙️ Narator ${c.name}:</b> ${c.text}</div>`
+    : `<div><b>${c.name}:</b> ${c.text}</div>`).join('') || '<div class="hint">Belum ada chat.</div>';
   logEl.scrollTop = logEl.scrollHeight;
 }
 function updateChatTabs() {
@@ -444,6 +454,7 @@ function showLocalLobby(mode, code, isHost) {
   $('host-controls').classList.toggle('hidden', isHost === false);
   $('btn-start').textContent = mode === 'demo' ? '▶️ Mulai Demo' : '▶️ Mulai Game';
   renderLobbyPlayers([{ name: myName, isHost: !!isHost, connected: true }]);
+  updateNarratorSettingsUI();
   // Kalau manual sudah aktif dari lobby sebelumnya, samakan dulu totalnya
   // dengan jumlah pemain lobby ini (Warga mengisi sisa).
   if (settings.manual) normalizeManualCounts(mode === 'demo' ? demoPlayerCount : expectedPlayers);
@@ -505,6 +516,9 @@ function updateLobbyMeta() {
 $('btn-create').onclick = () => {
   myName = $('name').value.trim(); if (!myName) return err('Isi namamu dulu.');
   err('');
+  // Mode Narator dicentang di homepage: pembuat room jadi Narator
+  // (slot terpisah, tidak ikut main).
+  settings.narratorMode = !!($('narrator-mode') && $('narrator-mode').checked);
   // Selalu ke lobby dulu — jangan langsung mulai game.
   if (!window.WS_URL) { showLocalLobby('multi-offline', null, true); return; }
   showLocalLobby('multi', null, true);
@@ -515,10 +529,13 @@ $('btn-join').onclick = () => {
   myName = $('name').value.trim(); const code = $('code').value.trim().toUpperCase();
   if (!myName || !code) return err('Isi nama dan kode room.');
   err('');
+  // Centang Mode Narator + Gabung = reconnect sebagai Narator
+  // (nama harus sama dengan Narator room itu).
+  const asNarrator = !!($('narrator-mode') && $('narrator-mode').checked);
   if (!window.WS_URL) { showLocalLobby('multi-offline', code, false); return; }
   showLocalLobby('multi', code, false);
   ws = connect();
-  if (ws) ws.onopen = () => send({ type: 'join_room', name: myName, code });
+  if (ws) ws.onopen = () => send({ type: 'join_room', name: myName, code, asNarrator });
 };
 $('btn-demo').onclick = () => { myName = $('name').value.trim() || 'Kamu'; err(''); showLocalLobby('demo', null, true); };
 
@@ -593,6 +610,20 @@ $('manual').onchange = e => {
   if (settings.manual) applyPresetToManual(settings.preset, lobbyPlayerCount());
   renderRoleManual(); updateLobbyMeta(); if (ws) send({ type: 'update_settings', settings });
 };
+// Event tiap ronde (hanya kalau Mode Narator aktif): Random = diundi
+// otomatis, Manual = Narator memilih 1 dari 8 event sebelum malam dimulai.
+const eventModeSel = $('event-mode');
+if (eventModeSel) eventModeSel.onchange = e => {
+  settings.eventMode = e.target.value === 'manual' ? 'manual' : 'random';
+  updateLobbyMeta();
+  if (ws) send({ type: 'update_settings', settings });
+};
+function updateNarratorSettingsUI() {
+  const box = $('narrator-settings');
+  if (box) box.classList.toggle('hidden', !settings.narratorMode);
+  const sel = $('event-mode');
+  if (sel) sel.value = settings.eventMode || 'random';
+}
 $('timer-preset').onchange = e => {
   const p = TIMER_PRESETS[e.target.value]; if (!p) return;
   settings.timers = { ...p }; renderTimers(); updateLobbyMeta();
@@ -718,7 +749,8 @@ function enterRoomReveal() {
 function updateRoomPlayBtn() {
   const play = $('btn-play');
   if (!play) return;
-  if (roomIsHost && roomRevealed) { play.classList.remove('hidden'); play.disabled = false; }
+  // Narator tidak punya kartu peran untuk dibalik — dia langsung bisa Main.
+  if (roomIsHost && (roomRevealed || isNarrator)) { play.classList.remove('hidden'); play.disabled = false; }
   else play.classList.add('hidden');
   if (!roomIsHost) $('room-hint').textContent = 'Klik kartumu untuk melihat peranmu, lalu tunggu host menekan Main.';
 }
@@ -761,6 +793,8 @@ function showRoom(mode, code, players, isHost, myId) {
   const readyBtn = $('btn-ready');
   readyBtn.disabled = false;
   readyBtn.textContent = me && me.ready ? '❌ Batal Siap' : '✅ Siap';
+  // Narator tidak ikut main: tidak perlu Siap.
+  if (isNarrator) readyBtn.classList.add('hidden');
   $('deal-status').classList.add('hidden');
   updateRoomMeta();
   if (mode === 'demo') {
@@ -827,7 +861,7 @@ $('btn-deal').onclick = () => {
   });
 };
 $('btn-play').onclick = () => {
-  if (!roomIsHost || !roomRevealed) return;
+  if (!roomIsHost || (!roomRevealed && !isNarrator)) return;
   if (roomMode === 'demo') { startDemoWithPlayers(roomDemoPlayers, true); return; }
   send({ type: 'begin_play' });
 };
@@ -837,6 +871,14 @@ $('btn-room-leave').onclick = () => {
   lobbyMode = null; demo = null; show('view-home'); state = null;
 };
 $('btn-copy-2').onclick = () => { navigator.clipboard?.writeText($('room-code-2').textContent || lobbyCode); };
+
+function updateNarratorCard(s) {
+  const card = $('narrator-card'); if (!card) return;
+  if (s && s.narrator) {
+    card.classList.remove('hidden');
+    card.innerHTML = `🎙️ <b>Narator: ${s.narrator.name}</b> — tidak ikut main, dia yang klik Lanjut &amp; pilih event.`;
+  } else card.classList.add('hidden');
+}
 
 function onServer(s) {
   if (s.type === 'error') return err(s.message);
@@ -850,17 +892,22 @@ function onServer(s) {
   }
   if (s.type !== 'state') return;
   state = s; err('');
+  isNarrator = !!(s.me && s.me.isNarrator);
+  if (s.settings) {
+    if (typeof s.settings.narratorMode === 'boolean') settings.narratorMode = s.settings.narratorMode;
+    if (s.settings.eventMode) settings.eventMode = s.settings.eventMode;
+  }
   if (s.phase === 'lobby') {
     lobbyMode = 'multi'; roomMode = null;
     show('view-lobby'); $('room-code').textContent = s.code; lobbyCode = s.code;
-    $('lobby-mode').textContent = 'Lobby — Multiplayer';
+    $('lobby-mode').textContent = 'Lobby — Multiplayer' + (s.narrator ? ` • 🎙️ Narator: ${s.narrator.name}` : '');
     $('lobby-warning').classList.add('hidden');
     $('btn-start').textContent = '▶️ Mulai Game';
     renderLobbyPlayers(s.players);
     const isHost = s.me && s.me.isHost;
     $('host-controls').classList.toggle('hidden', !isHost);
-    $('lobby-note').textContent = isHost ? 'Kamu Room Master. Atur peran & timer, lalu mulai.' : 'Menunggu host memulai…';
-    if (isHost) { renderTimers(); renderRoleManual(); }
+    $('lobby-note').textContent = isHost ? (isNarrator ? 'Kamu Narator. Atur peran, timer & event, lalu mulai.' : 'Kamu Room Master. Atur peran & timer, lalu mulai.') : 'Menunggu host memulai…';
+    if (isHost) { renderTimers(); renderRoleManual(); updateNarratorSettingsUI(); }
     updateLobbyMeta();
     return;
   }
@@ -881,6 +928,7 @@ function onServer(s) {
       $('btn-ready').textContent = me && me.ready ? '❌ Batal Siap' : '✅ Siap';
       updateRoomMeta();
     }
+    updateNarratorCard(s);
     return;
   }
   // Peran sudah dibagikan server (fase 'reveal'): tetap di Room, tiap
@@ -904,6 +952,7 @@ function onServer(s) {
     $('btn-deal').classList.add('hidden');
     $('btn-ready').classList.add('hidden');
     updateRoomPlayBtn();
+    updateNarratorCard(s);
     return;
   }
   // Game dimulai dari Room: mainkan dulu animasi bagi peran, baru tampilkan game.
@@ -1023,9 +1072,68 @@ function renderPhaseMsgMulti(s, me, myTurn) {
   else if (s.phase === 'discussion') setPM(`💬 Diskusi — Ronde ${s.round}`, 'Baca chat, lalu lanjut ke voting.');
   else if (s.phase === 'voting') setPM(`🗳️ Voting — Ronde ${s.round}`, 'Pilih 1 pemain atau Abstain, lalu kunci votemu.');
   else if (s.phase === 'tally') setPM('📊 Hasil voting', 'Suara sedang dihitung.');
-  else if (s.phase === 'event') setPM('🎲 Event malam ini', 'Baca kartu Event di atas.');
+  else if (s.phase === 'event') setPM('🎲 Event malam ini', 'Baca kartu Event di atas. Narator memilih event.');
   else setPM(null);
 }
+
+// ---- Panel Narator (hanya tampil kalau koneksi ini Narator) ----
+function renderWolfTally(s) {
+  const el = $('wolf-tally'); if (!el) return;
+  const t = s.wolfTally;
+  const show = !!t && (userIsWolf() || (s.me && s.me.isNarrator));
+  if (!show) { el.classList.add('hidden'); return; }
+  const parts = Object.entries(t.counts || {}).map(([id, n]) => {
+    const p = (s.players || []).find(x => x.id === id);
+    return `${p ? p.name : id}: ${n}`;
+  });
+  el.classList.remove('hidden');
+  el.innerHTML = `🐺 <b>Voting pack:</b> ${parts.length ? parts.join(' • ') : 'belum ada vote'} — sudah vote ${t.votedCount}/${t.total} serigala${t.tie ? ' • ⚖️ SERI — menunggu Narator' : ''}`;
+}
+function renderNarratorPanel(s) {
+  const panel = $('narrator-panel'); if (!panel) return;
+  const show = !!(s.me && s.me.isNarrator);
+  panel.classList.toggle('hidden', !show);
+  if (!show) return;
+  const script = $('narr-script');
+  if (script) script.textContent = '📜 ' + (s.narrScript || 'Narator memandu game.');
+  // Pilihan event manual — hanya di fase 'event'.
+  const ep = $('narr-event-pick');
+  if (ep) {
+    const showPick = s.phase === 'event';
+    ep.classList.toggle('hidden', !showPick);
+    if (showPick) {
+      const grid = $('narr-event-grid');
+      grid.innerHTML = Object.keys(EVENTS).map(k => `<button data-ev="${k}" type="button">${EVENTS[k]}</button>`).join('') + `<button data-ev="none" type="button">🌙 Tanpa Event</button>`;
+      grid.querySelectorAll('button').forEach(b => b.onclick = () => send({ type: 'narrator_pick_event', event: b.dataset.ev }));
+    }
+  }
+  // Pemecah seri vote Werewolf.
+  const tb = $('narr-tiebreak');
+  if (tb) {
+    const tie = s.wolfTally && s.wolfTally.tie;
+    tb.classList.toggle('hidden', !tie || !tie.length);
+    if (tie && tie.length) {
+      const grid = $('narr-tiebreak-grid');
+      grid.innerHTML = tie.map(id => { const p = (s.players || []).find(x => x.id === id); return `<button data-tie="${id}" type="button">${p ? p.name : id}</button>`; }).join('');
+      grid.querySelectorAll('button').forEach(b => b.onclick = () => send({ type: 'narrator_tiebreak', targetId: b.dataset.tie }));
+    }
+  }
+  // Dashboard semua peran + tally voting siang.
+  const rolesEl = $('narr-roles');
+  if (rolesEl) {
+    rolesEl.innerHTML = (s.allRoles || []).map(p => `<div class="narr-role-line"><span>${p.alive ? '🟢' : '🔴'} ${p.name}</span><span>${p.roleName || '?'}</span></div>`).join('') || '<p class="hint">Belum ada peran.</p>';
+  }
+  const tallyEl = $('narr-tally');
+  if (tallyEl) {
+    tallyEl.innerHTML = s.voteTotals ? ('<p>🗳️ Voting: ' + Object.entries(s.voteTotals).map(([id, n]) => `${((s.players || []).find(p => p.id === id) || {}).name || id}: ${n}`).join(', ') + '</p>') : '';
+  }
+}
+const btnNarrNext = $('btn-narr-next');
+if (btnNarrNext) btnNarrNext.onclick = () => send({ type: 'narrator_next' });
+const btnNarrSkipTimer = $('btn-narr-skip-timer');
+if (btnNarrSkipTimer) btnNarrSkipTimer.onclick = () => send({ type: 'narrator_skip_timer' });
+const btnNarrTieNone = $('btn-narr-tie-none');
+if (btnNarrTieNone) btnNarrTieNone.onclick = () => send({ type: 'narrator_tiebreak', targetId: null });
 
 // ---- Render game ----
 let timerInt = null;
@@ -1039,6 +1147,9 @@ function renderGame(s) {
   // terpisah di atas sudah dihapus (duplikat), jadi tidak ada lagi
   // tampilan yang balik menumpuk atas-bawah di fase malam.
   renderInfoPair(s);
+  // Panel Narator + tally vote pack Werewolf (hanya serigala & Narator).
+  renderNarratorPanel(s);
+  renderWolfTally(s);
   // Timer hitung mundur (dari server) + progress bar kartu giliran malam.
   clearInterval(timerInt);
   const tick = () => {
@@ -1079,7 +1190,7 @@ function renderGame(s) {
     if (s.nightStep === 'witch' && !demo) { renderWitchMulti(s, me); }
     else if (s.nightStep === 'witch' && demo) { hideNightPickerExtras(); demoRenderWitchUI(); }
     else {
-    const labels = { werewolf: ['Pilih korban', 'Pilih 1 pemain untuk diserang malam ini.'], seer: ['Cek 1 pemain', 'Pilih pemain yang mau dicek.'], doctor: ['Lindungi 1 pemain', 'Pilih pemain yang dilindungi malam ini.'], witch: ['Pakai ramuan?', 'Centang heal untuk selamatkan korban, atau pilih target racun.'], cupid: ['Jodohkan 2 pemain', 'Pilih 2 pemain jadi sepasang kekasih.'], alpha: ['Ubah 1 warga?', 'Sekali saja: pilih warga untuk diubah jadi Werewolf, atau lewati.'] };
+    const labels = { werewolf: ['Pilih korban — voting pack', 'Pilih 1 pemain untuk diserang malam ini. Suara terbanyak di pack yang menang.'], seer: ['Cek 1 pemain', 'Pilih pemain yang mau dicek.'], doctor: ['Lindungi 1 pemain', 'Pilih pemain yang dilindungi malam ini.'], witch: ['Pakai ramuan?', 'Centang heal untuk selamatkan korban, atau pilih target racun.'], cupid: ['Jodohkan 2 pemain', 'Pilih 2 pemain jadi sepasang kekasih.'], alpha: ['Ubah 1 warga?', 'Sekali saja: pilih warga untuk diubah jadi Werewolf, atau lewati.'] };
     $('night-title').textContent = labels[s.nightStep][0]; $('night-desc').textContent = labels[s.nightStep][1] + ' Klik pemain untuk memilih, lalu ✅ Konfirmasi.';
     // Werewolf tidak melihat sesama tim di picker (server juga menolaknya).
     const alive = s.players.filter(p => p.alive && p.id !== me.id && !(s.nightStep === 'werewolf' && me.wolves && me.wolves.some(w => w.id === p.id)));
@@ -1152,7 +1263,7 @@ function renderWitchMulti(s, me) {
   const vb = $('vote-box');
   vb.classList.toggle('hidden', s.phase !== 'voting');
   if (s.phase !== 'voting') votePick = null;
-  if (s.phase === 'voting' && me && me.alive && !(demo && demo.plagueId === me.id)) {
+  if (s.phase === 'voting' && me && me.alive && !me.isNarrator && !(demo && demo.plagueId === me.id)) {
     const alreadyVoted = demo ? demo.userVoted : voteDoneRound === s.round;
     const vt = $('vote-targets');
     vt.innerHTML = alreadyVoted ? '' : s.players.filter(p => p.alive && p.id !== me.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('');
@@ -1330,7 +1441,7 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, winner: demo.winner || null, winText: demo.winText || null, settings };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, winner: demo.winner || null, winText: demo.winText || null, settings, wolfTally: demo.wolfTally || null };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
@@ -1446,7 +1557,8 @@ function demoBuildNightSteps() {
 }
 function demoUserHasNightStep(steps) {
   if (!demo.me.alive) return false;
-  return steps.some(s => demoStepActor(s) === demo.me);
+  // Werewolf: SEMUA serigala hidup ikut voting pack, bukan cuma serigala pertama.
+  return steps.some(s => s === 'werewolf' ? DEMO_WOLF_ROLES.includes(demo.me.role) : demoStepActor(s) === demo.me);
 }
 function demoStepActor(step) {
   const alive = demo.players.filter(p => p.alive);
@@ -1460,6 +1572,7 @@ function demoBeginNightSteps() {
   demo.night = { wolfChoice: [], doctorChoice: [], witchHeal: false, witchPoison: null, alphaChoice: null, cupidChoice: [], seerChoice: null };
   demo.nightSteps = demoBuildNightSteps(); demo.nightStepIndex = 0; demo.nightStep = null; demo.awaiting = null;
   demo.wolfPicks = []; demo.doctorPicks = []; demo.cupidPicks = [];
+  demo.wolfVotes = {}; demo.wolfTally = null;
   if (!demoUserHasNightStep(demo.nightSteps)) {
     renderDemo();
     demoShowWait(demo.me.alive ? 'Kamu tidak ada aksi malam ini' : 'Kamu sudah mati — mode penonton', demo.me.alive ? 'Peranmu tidak punya aksi malam. Bot akan beraksi malam ini, tekan Lanjut kalau sudah siap.' : 'Kamu sekarang penonton. Bot akan beraksi malam ini, tekan Lanjut untuk melihat hasilnya.', () => demoNextNightStep());
@@ -1489,6 +1602,16 @@ function demoNextNightStep() {
   const actor = demoStepActor(step);
   if (!actor) { demo.nightStepIndex++; demoNextNightStep(); return; }
   demo.nightStep = step;
+  // Langkah Werewolf di demo: kalau user adalah serigala hidup, ini
+  // giliran user — bot serigala sudah memberi vote duluan (tally tampil
+  // di panel pack), user tinggal vote lalu Konfirmasi.
+  if (step === 'werewolf' && demo.me.alive && DEMO_WOLF_ROLES.includes(demo.me.role)) {
+    demo.awaiting = step;
+    demo.wolfPicks = [];
+    demoBotWolfVotes();
+    renderDemo();
+    return;
+  }
   if (actor.id === 'me') {
     demo.awaiting = step;
     if (step === 'werewolf') demo.wolfPicks = [];
@@ -1511,14 +1634,63 @@ function demoNextNightStep() {
   const skip = $('btn-turn-skip');
   if (skip) skip.onclick = () => demoSkipBotTurn();
 }
+// ---- Voting pack Werewolf (demo): mayoritas menang ----
+// Bot serigala memberi vote acak saat langkah Werewolf dimulai; vote user
+// dicatat lewat demoApplyNightPick. Tally hanya terlihat oleh tim Werewolf.
+function demoBotWolfVotes() {
+  const alive = demo.players.filter(p => p.alive);
+  const nonWolf = alive.filter(p => !DEMO_WOLF_ROLES.includes(p.role) && p.role !== 'minion');
+  const need = demo.event === 'bulan_purnama' ? 2 : 1;
+  demo.wolfVotes = demo.wolfVotes || {};
+  for (const w of alive.filter(p => DEMO_WOLF_ROLES.includes(p.role) && p.bot)) {
+    demo.wolfVotes[w.id] = shuffle([...nonWolf]).slice(0, need).map(p => p.id);
+  }
+  demoUpdateWolfTally();
+}
+function demoUpdateWolfTally() {
+  const counts = {};
+  for (const ids of Object.values(demo.wolfVotes || {})) for (const id of ids) counts[id] = (counts[id] || 0) + 1;
+  const total = demo.players.filter(p => p.alive && DEMO_WOLF_ROLES.includes(p.role)).length;
+  demo.wolfTally = { counts, votedCount: Object.keys(demo.wolfVotes || {}).length, total, need: demo.event === 'bulan_purnama' ? 2 : 1, tie: null };
+}
+// Hitung pemenang mayoritas dari demo.wolfVotes. Seri = tidak ada korban.
+function demoFinalizeWolfVote() {
+  const n = demo.night;
+  const need = demo.event === 'bulan_purnama' ? 2 : 1;
+  const counts = {};
+  for (const ids of Object.values(demo.wolfVotes || {})) for (const id of ids) counts[id] = (counts[id] || 0) + 1;
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) { n.wolfChoice = []; return; }
+  const top = entries[0][1];
+  const tied = entries.filter(([, c]) => c === top).map(([id]) => id);
+  if (tied.length > 1) { n.wolfChoice = []; demoSay('Sistem', `Vote pack seri (${top} suara) — tidak ada korban malam ini.`); return; }
+  if (need === 2) {
+    const winners = [entries[0][0]];
+    if (entries.length > 1) {
+      const second = entries[1][1];
+      const tiedSecond = entries.filter(([, c]) => c === second).map(([id]) => id);
+      if (tiedSecond.length <= 1) winners.push(entries[1][0]);
+    }
+    n.wolfChoice = winners; return;
+  }
+  n.wolfChoice = [entries[0][0]];
+}
 function demoBotStep(step) {
   if (!demo) return;
   const n = demo.night;
   const alive = demo.players.filter(p => p.alive);
   const nonWolf = alive.filter(p => !DEMO_WOLF_ROLES.includes(p.role) && p.role !== 'minion');
   if (step === 'werewolf') {
-    const picks = shuffle([...nonWolf]).slice(0, demo.event === 'bulan_purnama' ? 2 : 1);
-    n.wolfChoice = picks.map(p => p.id);
+    // Semua serigala bot memberi vote, lalu mayoritas menang.
+    const alive = demo.players.filter(p => p.alive);
+    const nonWolf = alive.filter(p => !DEMO_WOLF_ROLES.includes(p.role) && p.role !== 'minion');
+    const need = demo.event === 'bulan_purnama' ? 2 : 1;
+    demo.wolfVotes = {};
+    for (const w of alive.filter(p => DEMO_WOLF_ROLES.includes(p.role))) {
+      demo.wolfVotes[w.id] = shuffle([...nonWolf]).slice(0, need).map(p => p.id);
+    }
+    demoUpdateWolfTally();
+    demoFinalizeWolfVote();
   } else if (step === 'alpha') {
     const actor = alive.find(p => p.role === 'alpha');
     if (actor && Math.random() < 0.5 && nonWolf.length) { n.alphaChoice = nonWolf[Math.floor(Math.random() * nonWolf.length)].id; actor.alphaUsed = true; }
@@ -1545,20 +1717,14 @@ function demoPickNight(targetId, step) {
   const n = demo.night;
   const target = targetId ? demo.players.find(p => p.id === targetId) : null;
   if (step === 'werewolf') {
+    // Jalur lama (test hook): vote user + vote bot, lalu mayoritas menang.
     if (!targetId) { n.wolfChoice = []; demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep(); return; }
     if (!target || !target.alive) return;
     if (['werewolf', 'alpha', 'lone', 'minion'].includes(target.role)) { err('Tidak bisa menyerang sesama tim Werewolf.'); return; }
-    if (demo.event === 'bulan_purnama') {
-      if (demo.wolfPicks.includes(targetId)) return;
-      demo.wolfPicks.push(targetId);
-      if (demo.wolfPicks.length < 2) {
-        const b = document.querySelector(`#night-targets button[data-id="${targetId}"]`);
-        if (b) { b.classList.add('picked'); b.disabled = true; }
-        $('night-desc').textContent = 'Bulan Purnama: pilih korban kedua.';
-        return; // tetap menunggu pilihan kedua — TIDAK lanjut
-      }
-      n.wolfChoice = [...demo.wolfPicks];
-    } else n.wolfChoice = [targetId];
+    demo.wolfVotes = demo.wolfVotes || {};
+    demo.wolfVotes['me'] = demo.event === 'bulan_purnama' ? [targetId] : [targetId];
+    demoBotWolfVotes();
+    demoFinalizeWolfVote();
   } else if (step === 'seer') {
     if (!targetId) { n.seerChoice = null; }
     else {
@@ -2042,6 +2208,29 @@ window.__werewolfDemo = {
   phaseMsgAfterEventNext: () => { const vg = $('view-game'); const kids = [...vg.children]; return kids.indexOf($('btn-event-next')) === kids.indexOf($('info-pair')) + 1 && kids.indexOf($('phase-msg')) === kids.indexOf($('btn-event-next')) + 1; },
   eventBoxTitle: () => $('event-title').textContent,
   eventBoxText: () => $('event-text').textContent,
+  // ---- Hook WW voting + Narator (2026-12-05) ----
+  wolfTallyText: () => $('wolf-tally').textContent,
+  wolfTallyVisible: () => !$('wolf-tally').classList.contains('hidden'),
+  wolfVotes: () => demo && demo.wolfVotes,
+  wolfChoice: () => demo && demo.night && demo.night.wolfChoice,
+  forceWolfVotes: votes => { if (!demo || !demo.night) return null; demo.wolfVotes = votes; demoUpdateWolfTally(); demoFinalizeWolfVote(); renderDemo(); return demo.night.wolfChoice; },
+  clickNightConfirm: () => { const b = $('btn-night-confirm'); if (b) { b.click(); return true; } return false; },
+  nightConfirmVisible: () => !$('night-confirm').classList.contains('hidden'),
+  nightPickedText: () => $('night-picked-text').textContent,
+  clickNightTarget: id => { const b = document.querySelector(`#night-targets button[data-id="${id}"]`); if (b) { b.click(); return true; } return false; },
+  narratorCheckboxExists: () => !!$('narrator-mode'),
+  setNarratorMode: v => { settings.narratorMode = !!v; updateNarratorSettingsUI(); return settings.narratorMode; },
+  narratorSettingsVisible: () => !$('narrator-settings').classList.contains('hidden'),
+  eventModeValue: () => $('event-mode') && $('event-mode').value,
+  setEventMode: v => { settings.eventMode = v; const s = $('event-mode'); if (s) s.value = v; return settings.eventMode; },
+  narratorPanelVisible: () => !$('narrator-panel').classList.contains('hidden'),
+  narrScriptText: () => $('narr-script').textContent,
+  simulateNarratorState: () => {
+    if (!demo) return false;
+    const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: { id: 'narr1', name: 'Nanda', role: null, roleName: 'Narator', roleDesc: 'Pengendali game.', isNarrator: true, alive: true, isHost: true, lovers: [], masons: [], wolves: [], witchPotions: null }, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: null, abstainCount: 0, chat: demo.chat, wolfChat: [], winner: null, winText: null, settings, narrator: { name: 'Nanda', connected: true }, narrScript: 'Malam telah tiba, para Werewolf bangunlah.', allRoles: demo.players.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role], alive: p.alive })), wolfTally: null };
+    renderGame(s);
+    return true;
+  },
   animeLoaded: () => typeof window.anime === 'function',
   animeVersion: () => (window.anime && window.anime.version) || '',
   chatBadgeText: () => $('chat-badge').textContent,
