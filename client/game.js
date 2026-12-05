@@ -26,6 +26,122 @@ let ws = null, state = null, myName = '', demo = null;
 let chatSeen = 0, chatOpen = false;
 let seerChecks = {}; // id pemain -> {name, isWolf, roleName} — hanya Peramal yang melihat ini
 let seerFlipped = new Set();
+let chatTab = 'village'; // 'village' = Chat Desa (semua), 'wolf' = Chat Werewolf (hanya tim Werewolf)
+
+// ---- Two-step target confirm (2026-12-05) ----
+// Klik pemain hanya MENANDAI pilihan (highlight); pilihan baru dikirim
+// setelah tombol ✅ Konfirmasi diklik — mencegah salah klik di semua
+// picker malam (Werewolf, Doctor, Witch racun, Seer, Cupid, Alpha, Hunter).
+let nightSel = { step: null, ids: [], max: 1, skipped: false, kind: 'pick', skipLabel: '⏭ Lewati — tidak pilih siapa-siapa', onConfirm: null };
+function nightPickNames() {
+  if (nightSel.skipped) return 'Lewati — tidak pilih siapa-siapa';
+  return nightSel.ids.map(id => {
+    const el = document.querySelector('#night-targets button[data-id="' + id + '"]');
+    return el ? el.textContent : id;
+  }).join(', ');
+}
+function updateNightConfirm() {
+  const box = $('night-confirm'); if (!box) return;
+  const show = nightSel.ids.length > 0 || nightSel.skipped;
+  box.classList.toggle('hidden', !show);
+  if (show) {
+    const ready = nightSel.skipped || nightSel.ids.length >= nightSel.max;
+    $('night-picked-text').textContent = 'Kamu memilih: ' + nightPickNames()
+      + (nightSel.skipped || nightSel.ids.length >= nightSel.max ? ' — klik Konfirmasi.' : ' (' + nightSel.ids.length + '/' + nightSel.max + ')');
+    const cf = $('btn-night-confirm'); if (cf) cf.disabled = !ready;
+  }
+  document.querySelectorAll('#night-targets button').forEach(b => b.classList.toggle('picked', nightSel.ids.includes(b.dataset.id)));
+}
+function nightPickToggle(id) {
+  if (nightSel.ids.includes(id)) nightSel.ids = nightSel.ids.filter(x => x !== id);
+  else {
+    nightSel.skipped = false;
+    if (nightSel.ids.length < nightSel.max) nightSel.ids.push(id);
+    else nightSel.ids[nightSel.ids.length - 1] = id; // sudah penuh: ganti pilihan terakhir
+  }
+  updateNightConfirm();
+}
+function nightPickSkip() { nightSel.ids = []; nightSel.skipped = true; updateNightConfirm(); }
+function setupNightPicker(step, players, opts) {
+  opts = opts || {};
+  const max = opts.max || 1;
+  const kind = opts.kind || 'pick';
+  // Pertahankan pilihan kalau renderGame dipanggil ulang untuk giliran yang sama.
+  if (nightSel.step !== step || nightSel.max !== max || nightSel.kind !== kind) {
+    nightSel = { step, ids: [], max, skipped: false, kind, skipLabel: opts.skipLabel || '⏭ Lewati — tidak pilih siapa-siapa', onConfirm: opts.onConfirm || null };
+  } else {
+    nightSel.onConfirm = opts.onConfirm || nightSel.onConfirm;
+    nightSel.skipLabel = opts.skipLabel || nightSel.skipLabel;
+  }
+  const box = $('night-targets');
+  box.innerHTML = players.map(p => '<button data-id="' + p.id + '">' + p.name + '</button>').join('');
+  box.querySelectorAll('button').forEach(b => { b.onclick = () => nightPickToggle(b.dataset.id); });
+  const skipBtn = $('btn-night-skip');
+  if (skipBtn) {
+    skipBtn.textContent = nightSel.skipLabel;
+    skipBtn.onclick = nightPickSkip;
+    const row = skipBtn.closest('.pick-skip-row'); if (row) row.classList.remove('hidden');
+  }
+  updateNightConfirm();
+}
+function hideNightPickerExtras() {
+  const row = document.querySelector('.pick-skip-row'); if (row) row.classList.add('hidden');
+  const cf = $('night-confirm'); if (cf) cf.classList.add('hidden');
+}
+function nightConfirm() {
+  if (!nightSel.onConfirm) return;
+  const ready = nightSel.skipped || nightSel.ids.length >= nightSel.max;
+  if (!ready) return;
+  const ids = nightSel.skipped ? [] : [...nightSel.ids];
+  const skipped = nightSel.skipped;
+  const fn = nightSel.onConfirm;
+  nightSel = { step: null, ids: [], max: 1, skipped: false, kind: 'pick', skipLabel: '⏭ Lewati — tidak pilih siapa-siapa', onConfirm: null };
+  hideNightPickerExtras();
+  fn(ids, skipped);
+}
+// Menerapkan pilihan yang sudah dikonfirmasi (demo). Mirror demoPickNight.
+function demoApplyNightPick(step, ids, skipped) {
+  if (!demo || demo.phase !== 'night') return;
+  const n = demo.night;
+  if (skipped) ids = [];
+  if (step === 'werewolf') {
+    const valid = ids.filter(id => {
+      const p = demo.players.find(x => x.id === id);
+      return p && p.alive && !DEMO_WOLF_ROLES.includes(p.role) && p.role !== 'minion';
+    });
+    if (ids.length && !valid.length) { err('Tidak bisa menyerang sesama tim Werewolf.'); return; }
+    n.wolfChoice = valid;
+  } else if (step === 'cupid') {
+    n.cupidChoice = ids.slice(0, 2);
+  } else if (step === 'seer') {
+    if (ids.length) {
+      const t = demo.players.find(p => p.id === ids[0]);
+      if (t && t.alive) {
+        n.seerChoice = t.id;
+        const isWolf = DEMO_WOLF_ROLES.includes(t.role) || t.role === 'lycan';
+        n.seerResult = { id: t.id, name: t.name, isWolf };
+        demo.seerChecks = demo.seerChecks || {};
+        demo.seerChecks[t.id] = { name: t.name, isWolf, role: t.role, roleName: ROLES[t.role] };
+        seerChecks[t.id] = { name: t.name, isWolf, role: t.role, roleName: ROLES[t.role] };
+        demoSay('Sistem', `Hasil cek Peramal: ${t.name} — ${isWolf ? 'WEREWOLF' : 'bukan Werewolf'}.`);
+      }
+    }
+  } else if (step === 'doctor') {
+    n.doctorChoice = ids.slice(0, n.doctorMax || 1);
+  } else if (step === 'alpha') {
+    if (ids.length) {
+      const t = demo.players.find(p => p.id === ids[0]);
+      if (t && t.alive) {
+        if (DEMO_WOLF_ROLES.includes(t.role)) { err('Alpha hanya bisa mengubah warga.'); return; }
+        n.alphaChoice = t.id; demo.me.alphaUsed = true;
+      }
+    }
+  } else if (step === 'witch') {
+    if (ids.length && demo.me.potions && demo.me.potions.poison > 0) { n.witchPoison = ids[0]; demo.me.potions.poison--; }
+  }
+  err('');
+  demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
+}
 let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 } };
 
 function setTopPhase(t) { const el = $('tb-phase'); if (el) el.textContent = t || ''; }
@@ -58,10 +174,44 @@ function animateDealStagger() {
     return true;
   } catch (_) { return false; }
 }
-// Chat bubble: drawer yang bisa dibuka/tutup, halaman game tetap ringkas.
+// Chat punya dua kanal: 'village' (Chat Desa, semua pemain) dan 'wolf'
+// (Chat Werewolf — hanya tim Werewolf; server tidak pernah mengirim
+// isi kanal wolf ke warga). Tema drawer berubah mengikuti tab aktif.
+function demoIsWolf() { return !!(demo && demo.me && (DEMO_WOLF_ROLES.includes(demo.me.role) || demo.me.role === 'minion')); }
+function userIsWolf() {
+  if (demo) return demoIsWolf();
+  return !!(state && state.me && (DEMO_WOLF_ROLES.includes(state.me.role) || state.me.role === 'minion'));
+}
+function chatTotalCount() {
+  if (demo) return demo.chat.length + (demo.wolfChat || []).length;
+  if (state) return (state.chat || []).length + (state.wolfChat || []).length;
+  return 0;
+}
+function renderChatLog() {
+  const logEl = $('chat-log'); if (!logEl) return;
+  let msgs = [];
+  if (demo) msgs = chatTab === 'wolf' ? (demo.wolfChat || []) : demo.chat;
+  else if (state) msgs = chatTab === 'wolf' ? (state.wolfChat || []) : (state.chat || []);
+  logEl.innerHTML = msgs.map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join('') || '<div class="hint">Belum ada chat.</div>';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function updateChatTabs() {
+  const isWolf = userIsWolf();
+  const wolfBtn = $('chat-tab-wolf'), villageBtn = $('chat-tab-village');
+  if (wolfBtn) { wolfBtn.classList.toggle('hidden', !isWolf); wolfBtn.classList.toggle('wolf-tab', true); wolfBtn.classList.toggle('active', chatTab === 'wolf'); }
+  if (villageBtn) villageBtn.classList.toggle('active', chatTab === 'village');
+  if (!isWolf && chatTab === 'wolf') chatTab = 'village';
+  const title = $('chat-title');
+  if (title) title.textContent = chatTab === 'wolf' ? '🐺 Chat Werewolf — hanya tim Werewolf' : '🏡 Chat Desa';
+  const drawer = $('chat-drawer');
+  if (drawer) drawer.classList.toggle('ww', chatTab === 'wolf');
+  const fab = $('btn-chat-fab');
+  if (fab) fab.classList.toggle('ww', isWolf);
+  renderChatLog();
+}
 function updateChatBadge() {
   const b = $('chat-badge'); if (!b) return;
-  const total = document.querySelectorAll('#chat-log div').length;
+  const total = chatTotalCount();
   if (chatOpen) { chatSeen = total; b.classList.add('hidden'); return; }
   const un = total - chatSeen;
   b.textContent = un > 99 ? '99+' : String(un);
@@ -71,7 +221,8 @@ function openChatDrawer() {
   chatOpen = true;
   const d = $('chat-drawer'); if (d) d.classList.remove('hidden');
   const b = $('chat-badge'); if (b) b.classList.add('hidden');
-  chatSeen = document.querySelectorAll('#chat-log div').length;
+  chatSeen = chatTotalCount();
+  updateChatTabs();
   const inp = $('chat-in'); if (inp) inp.focus();
 }
 function closeChatDrawer() {
@@ -83,6 +234,15 @@ const chatFab = $('btn-chat-fab');
 if (chatFab) chatFab.onclick = () => { chatOpen ? closeChatDrawer() : openChatDrawer(); };
 const chatCloseBtn = $('btn-chat-close');
 if (chatCloseBtn) chatCloseBtn.onclick = closeChatDrawer;
+const chatTabVillageBtn = $('chat-tab-village');
+if (chatTabVillageBtn) chatTabVillageBtn.onclick = () => { chatTab = 'village'; updateChatTabs(); };
+const chatTabWolfBtn = $('chat-tab-wolf');
+if (chatTabWolfBtn) chatTabWolfBtn.onclick = () => { chatTab = 'wolf'; updateChatTabs(); };
+// Tombol Konfirmasi / Batalkan untuk picker target dua langkah.
+const btnNightConfirm = $('btn-night-confirm');
+if (btnNightConfirm) btnNightConfirm.onclick = nightConfirm;
+const btnNightCancel = $('btn-night-cancel');
+if (btnNightCancel) btnNightCancel.onclick = () => { nightSel.ids = []; nightSel.skipped = false; updateNightConfirm(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && chatOpen) closeChatDrawer(); });
 // Hasil terawangan Peramal (persisten, hanya Peramal yang melihat).
 function renderSeerBox() {
@@ -788,7 +948,7 @@ function renderNightTurn(s, myTurn) {
     // Tampilkan timer setting-nya supaya jujur, tapi game tetap menunggu.
     const cfg = demo ? demoTimerSecsForStep(step) : null;
     bar.style.transition = 'none'; bar.style.width = '100%'; bar.classList.add('pulse');
-    status.textContent = '✋ Giliranmu — pilih di bawah. Tidak ada batas waktu otomatis.';
+    status.textContent = '✋ Giliranmu — klik pemain untuk memilih, lalu ✅ Konfirmasi. Tidak ada batas waktu otomatis.';
     if (ttimer) ttimer.textContent = cfg ? `⏱ Timer setting: ${cfg} dtk — giliranmu, tidak ada batas waktu otomatis.` : '';
   } else {
     bar.classList.remove('pulse');
@@ -917,17 +1077,21 @@ function renderGame(s) {
   if (myTurn) {
     // Witch multiplayer: dua kotak terpisah (Heal / Racun) — lihat renderWitchMulti.
     if (s.nightStep === 'witch' && !demo) { renderWitchMulti(s, me); }
+    else if (s.nightStep === 'witch' && demo) { hideNightPickerExtras(); demoRenderWitchUI(); }
     else {
     const labels = { werewolf: ['Pilih korban', 'Pilih 1 pemain untuk diserang malam ini.'], seer: ['Cek 1 pemain', 'Pilih pemain yang mau dicek.'], doctor: ['Lindungi 1 pemain', 'Pilih pemain yang dilindungi malam ini.'], witch: ['Pakai ramuan?', 'Centang heal untuk selamatkan korban, atau pilih target racun.'], cupid: ['Jodohkan 2 pemain', 'Pilih 2 pemain jadi sepasang kekasih.'], alpha: ['Ubah 1 warga?', 'Sekali saja: pilih warga untuk diubah jadi Werewolf, atau lewati.'] };
-    $('night-title').textContent = labels[s.nightStep][0]; $('night-desc').textContent = labels[s.nightStep][1];
-    const alive = s.players.filter(p => p.alive && p.id !== me.id);
-    $('night-targets').innerHTML = alive.map(p => `<button data-id="${p.id}">${p.name}</button>`).join('') + `<button data-id="">Lewati</button>`;
-    $('night-targets').querySelectorAll('button').forEach(b => b.onclick = () => {
-      if (demo) { demoPickNight(b.dataset.id, s.nightStep); return; }
-      if (s.nightStep === 'werewolf') send({ type: 'night_action', targetId: b.dataset.id || undefined, targetIds: b.dataset.id ? [b.dataset.id] : [] });
-      else send({ type: 'night_action', targetId: b.dataset.id || undefined });
+    $('night-title').textContent = labels[s.nightStep][0]; $('night-desc').textContent = labels[s.nightStep][1] + ' Klik pemain untuk memilih, lalu ✅ Konfirmasi.';
+    // Werewolf tidak melihat sesama tim di picker (server juga menolaknya).
+    const alive = s.players.filter(p => p.alive && p.id !== me.id && !(s.nightStep === 'werewolf' && me.wolves && me.wolves.some(w => w.id === p.id)));
+    // Dua langkah: klik pemain = tandai pilihan, klik Konfirmasi = kirim.
+    const max = s.nightStep === 'cupid' ? 2
+      : s.nightStep === 'werewolf' && s.event === 'bulan_purnama' ? 2
+      : s.nightStep === 'doctor' && demo && demo.event === 'pasar' && !demo.players.some(p => p.alive && p.role === 'witch') ? 2 : 1;
+    setupNightPicker(s.nightStep, alive, { max, skipLabel: '⏭ Lewati — tidak pilih siapa-siapa', onConfirm: (ids, skipped) => {
+      if (demo) { demoApplyNightPick(s.nightStep, ids, skipped); return; }
+      send({ type: 'night_action', targetId: ids[0] || undefined, targetIds: ids, skip: skipped });
       nb.classList.add('hidden');
-    });
+    }});
     }
   }
 // Witch multiplayer: DUA kotak terpisah dengan pemisah — Heal (Penyembuh)
@@ -954,7 +1118,7 @@ function renderWitchMulti(s, me) {
     <p class="hint">Bunuh 1 pemain lain malam ini.</p>
     <div class="witch-poison-grid">${alive.map(p => `<button data-witch-poison="${p.id}" ${pots.poison <= 0 ? 'disabled' : ''}>${p.name}</button>`).join('')}</div>
     <p class="witch-state" id="witch-poison-state">${pots.poison <= 0 ? 'Ramuan racun sudah habis.' : 'Belum dipakai.'}</p></div>
-    <div class="row"><button id="btn-witch-done" class="primary full">✅ Selesai — lanjut</button><button id="btn-witch-skip" class="ghost full">Lewati — tidak pakai ramuan</button></div>`;
+    <div class="row"><button id="btn-witch-done" class="primary full">✅ Selesai — lanjut</button><button id="btn-witch-skip" class="skip-btn full">Lewati — tidak pakai ramuan</button></div>`;
   const healBtn = box.querySelector('[data-witch-heal]');
   if (healBtn) healBtn.onclick = () => {
     witchPending.heal = true; healBtn.disabled = true; healBtn.textContent = '✅ Sudah heal korban';
@@ -1063,7 +1227,7 @@ function renderWitchMulti(s, me) {
       c.classList.toggle('flipped', seerFlipped.has(id));
     };
   });
-  $('chat-log').innerHTML = (s.chat || []).map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join('');
+  renderChatLog(); updateChatTabs();
   updateChatBadge(); renderSeerBox();
   const end = $('end-box');
   end.classList.toggle('hidden', s.phase !== 'ended');
@@ -1086,7 +1250,7 @@ function renderWitchMulti(s, me) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
-$('btn-chat').onclick = () => { const t = $('chat-in').value.trim(); if (!t) return; if (demo) demoChat(t); else send({ type: 'chat', text: t }); $('chat-in').value = ''; };
+$('btn-chat').onclick = () => { const t = $('chat-in').value.trim(); if (!t) return; if (demo) demoChat(t); else send({ type: 'chat', text: t, channel: chatTab }); $('chat-in').value = ''; };
 $('btn-again').onclick = () => { if (demo) { showLocalLobby('demo', null, true); return; } send({ type: 'play_again' }); };
 
 // ---- Mode Demo (lawan bot, lokal) ----
@@ -1125,14 +1289,31 @@ function startDemoWithPlayers(players, fromRoom) {
   // Peran sudah dilihat di Room (tombol Main hanya muncul setelah reveal),
   // jadi Ronde 1 langsung dimulai — tidak ada lagi gerbang reveal di game.
   demo.chat.push({ name: 'Sistem', text: fromRoom ? 'Mode Demo: peran sudah kamu lihat di Room. Ronde 1 dimulai.' : 'Mode Demo: game dimulai.' });
+  // Chat pack Werewolf (demo): hanya kalau user adalah tim Werewolf.
+  demo.wolfChat = [];
+  if (DEMO_WOLF_ROLES.includes(demo.me.role) || demo.me.role === 'minion') {
+    const pack = demo.players.filter(p => DEMO_WOLF_ROLES.includes(p.role) || p.role === 'minion').map(p => p.name).join(', ');
+    demo.wolfChat.push({ name: 'Sistem', text: '🐺 Chat pack — hanya tim Werewolf (' + pack + ') yang bisa membaca ini.' });
+  }
+  chatTab = 'village';
   renderDemo();
   demoStartRound();
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // demoSay hanya menambah chat — TIDAK me-render ulang seluruh UI, supaya
 // kotak picker / Lanjut yang sedang tampil tidak hilang saat bot ngobrol.
-function demoSay(name, text) { if (!demo) return; demo.chat.push({ name, text }); const log = $('chat-log'); if (log) log.innerHTML = demo.chat.map(c => `<div><b>${c.name}:</b> ${c.text}</div>`).join(''); updateChatBadge(); }
-function demoChat(text) { demoSay(myName, text); const bots = demo.players.filter(p => p.bot && p.alive); const b = bots[Math.floor(Math.random() * bots.length)]; if (b) setTimeout(() => demoSay(b.name, ['Aku curiga sama ' + bots[0].name + '...', 'Bukan aku, sumpah!', 'Tenang, kita voting yang paling mencurigakan aja.', 'Hmm, semalam siapa yang diam saja?'][Math.floor(Math.random() * 4)]), 900); }
+function demoSay(name, text, channel) { if (!demo) return; const ch = channel === 'wolf' ? 'wolf' : 'village'; if (ch === 'wolf') { demo.wolfChat = demo.wolfChat || []; demo.wolfChat.push({ name, text }); } else demo.chat.push({ name, text }); renderChatLog(); updateChatBadge(); }
+function demoChat(text) {
+  const wolfTab = chatTab === 'wolf' && demoIsWolf();
+  if (wolfTab) { demo.wolfChat = demo.wolfChat || []; demo.wolfChat.push({ name: myName, text }); renderChatLog(); updateChatBadge(); }
+  else demoSay(myName, text);
+  // Balasan bot: satu teman membalas secara acak (di kanal yang sama).
+  // Gen-guard: balasan yang dijadwalkan sebelum game di-restart tidak boleh
+  // mendarat di game baru (pesan pack basi bisa muncul di game berikutnya).
+  const bots = demo.players.filter(p => p.bot && p.alive && (wolfTab ? DEMO_WOLF_ROLES.includes(p.role) || p.role === 'minion' : true));
+  const b = bots.length ? bots[Math.floor(Math.random() * bots.length)] : null;
+  if (b) { const gen = demo._gen; setTimeout(() => { if (!demo || demo._gen !== gen) return; demoSay(b.name, (wolfTab ? ['Setuju, serang dia malam ini.', 'Jangan kelihatan ya.', 'Aku ikut vote dia besok.', 'Siap, pack!'] : ['Aku curiga sama ' + bots[0].name + '...', 'Bukan aku, sumpah!', 'Tenang, kita voting yang paling mencurigakan aja.', 'Hmm, semalam siapa yang diam saja?'])[Math.floor(Math.random() * 4)], wolfTab ? 'wolf' : 'village'); }, 900); }
+}
 function demoRoleDesc(role) {
   return { werewolf: 'Tiap malam pilih 1 korban bersama pack.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: Werewolf atau bukan.', doctor: 'Tiap malam lindungi 1 pemain.', witch: 'Punya 1 ramuan penyembuh dan 1 racun, masing-masing sekali pakai.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih.', mayor: 'Suara voting dihitung dua.', apprentice: 'Jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Mason sejak awal.', minion: 'Tahu siapa Werewolf-nya, menang bersama mereka.', alpha: 'Sekali sepanjang game: ubah 1 warga jadi Werewolf.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian.', lycan: 'Warga biasa, tapi di mata Peramal terlihat seperti Werewolf.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting.' }[role] || '';
 }
@@ -1455,7 +1636,7 @@ function demoRenderWitchUI() {
   html += `<p>Pilih target racun:</p><div class="witch-poison-grid">`;
   html += demo.players.filter(p => p.alive && p.id !== demo.me.id).map(p => `<button data-witch-poison="${p.id}" ${pots.poison <= 0 || poisonUsed ? 'disabled' : ''} class="${demo.night.witchPoison === p.id ? 'picked' : ''}">${p.name}</button>`).join('');
   html += `</div><p class="witch-state">${poisonUsed ? '✅ Racun dipakai ke ' + (poisonName || 'seseorang') + '.' : pots.poison <= 0 ? 'Ramuan racun sudah habis.' : 'Belum dipakai.'}</p></div>`;
-  html += `<div class="row"><button data-witch="done" class="primary full">✅ Selesai — lanjut</button><button data-witch="skip" class="ghost full">Lewati — tidak pakai ramuan</button></div>`;
+  html += `<div class="row"><button data-witch="done" class="primary full">✅ Selesai — lanjut</button><button data-witch="skip" class="skip-btn full">Lewati — tidak pakai ramuan</button></div>`;
   box.innerHTML = html;
   box.querySelectorAll('button').forEach(b => {
     if (b.dataset.witch === 'heal') b.onclick = () => demoWitchHeal();
@@ -1548,17 +1729,21 @@ function demoHunterCheck(deaths, done) {
     const nb = $('night-box'); nb.classList.remove('hidden');
     $('night-title').textContent = 'Pemburu mati — tembak 1 pemain';
     $('night-desc').textContent = 'Kamu mati sebagai Pemburu. Pilih 1 pemain untuk dibawa bersamamu.';
-    $('night-targets').innerHTML = demo.players.filter(p => p.alive && p.id !== hunter.id).map(p => `<button data-id="${p.id}">${p.name}</button>`).join('') + '<button data-id="">🚫 Tidak Menembak</button>';
-    $('night-targets').querySelectorAll('button').forEach(b => b.onclick = () => {
-      if (!b.dataset.id) { demoSay('Sistem', `${hunter.name} memilih tidak menembak.`); demoHunterCheck(demo._pendingDeaths, done); return; }
-      const t = demo.players.find(p => p.id === b.dataset.id);
-      if (t && t.alive) {
-        const extra = demoKill(t, 'ditembak Pemburu');
-        demo._pendingDeaths.push(...extra);
-        demoSay('Sistem', `${hunter.name} menembak ${t.name} sebelum mati.`);
+    const alive = demo.players.filter(p => p.alive && p.id !== hunter.id);
+    // Dua langkah: klik pemain = tandai, klik Konfirmasi = tembak.
+    const shot = (ids, skipped) => {
+      if (skipped) { demoSay('Sistem', `${hunter.name} memilih tidak menembak.`); }
+      else if (ids.length) {
+        const t = demo.players.find(p => p.id === ids[0]);
+        if (t && t.alive) {
+          const extra = demoKill(t, 'ditembak Pemburu');
+          demo._pendingDeaths.push(...extra);
+          demoSay('Sistem', `${hunter.name} menembak ${t.name} sebelum mati.`);
+        }
       }
       demoHunterCheck(demo._pendingDeaths, done);
-    });
+    };
+    setupNightPicker('hunter', alive, { max: 1, kind: 'hunter', skipLabel: '🚫 Tidak Menembak', onConfirm: shot });
     return;
   }
   const gen = demo._gen;
@@ -1792,6 +1977,7 @@ window.__werewolfRoom = {
 window.__werewolfDemo = {
   getDemo: () => demo,
   startDemo,
+  startRound: () => demoStartRound(),
   render: () => renderDemo(),
   myCardFlipped: () => myCardFlipped,
   turnVisible: () => !$('night-turn').classList.contains('hidden'),
@@ -1852,6 +2038,8 @@ window.__werewolfDemo = {
   phaseMsgTitle: () => $('demo-wait-title').textContent,
   phaseMsgText: () => $('demo-wait-desc').textContent,
   phaseMsgAfterInfoPair: () => { const vg = $('view-game'); const kids = [...vg.children]; return kids.indexOf($('phase-msg')) === kids.indexOf($('info-pair')) + 1; },
+  // Sejak Lanjut event pindah ke bawah info-pair: info-pair -> Lanjut -> phase-msg.
+  phaseMsgAfterEventNext: () => { const vg = $('view-game'); const kids = [...vg.children]; return kids.indexOf($('btn-event-next')) === kids.indexOf($('info-pair')) + 1 && kids.indexOf($('phase-msg')) === kids.indexOf($('btn-event-next')) + 1; },
   eventBoxTitle: () => $('event-title').textContent,
   eventBoxText: () => $('event-text').textContent,
   animeLoaded: () => typeof window.anime === 'function',

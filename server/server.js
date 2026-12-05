@@ -121,6 +121,7 @@ function broadcast(room, obj, exceptId) {
   for (const p of room.players.values()) if (p.ws && p.id !== exceptId) send(p.ws, obj);
 }
 function publicPlayer(p) { return { id: p.id, name: p.name, alive: p.alive, connected: !!p.ws, isHost: !!p.isHost, ready: !!p.ready }; }
+function isWolfTeam(p) { return p && (WOLF_ROLES.includes(p.role) || p.role === 'minion'); }
 // State yang boleh dilihat tiap pemain: perannya sendiri disembunyikan dari orang lain.
 function stateFor(room, me) {
   return {
@@ -131,7 +132,7 @@ function stateFor(room, me) {
     me: me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || me.role === 'minion' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role })) : [], witchPotions: me.role === 'witch' ? me.potions : null } : null,
     nightStep: room.nightStep, morning: room.morning, votes: room.phase === 'voting' && room.event === 'kabut' ? null : room.votes, // Kabut Tebal: voting anonim
     voteTotals: room.voteTotals, abstainCount: room.abstainCount || 0, log: room.log.slice(-30), settings: room.settings,
-    chat: room.chat.slice(-50), winner: room.winner, winText: room.winText,
+    chat: room.chat.slice(-50), wolfChat: isWolfTeam(me) ? room.wolfChat.slice(-50) : [], winner: room.winner, winText: room.winText,
   };
 }
 function pushState(room) { for (const p of room.players.values()) if (p.ws) send(p.ws, stateFor(room, p)); }
@@ -145,7 +146,7 @@ function createRoom(hostWs, name, settings) {
   const code = makeCode();
   const room = {
     code, phase: 'lobby', round: 0, event: null, nightStep: null, timer: null, timerEndsAt: 0, timerLabel: '',
-    players: new Map(), log: [], chat: [], votes: {}, voteTotals: null, morning: null,
+    players: new Map(), log: [], chat: [], wolfChat: [], votes: {}, voteTotals: null, morning: null,
     winner: null, winText: null, lastActivity: now(), night: null,
     settings: sanitizeSettings(settings),
   };
@@ -223,7 +224,7 @@ function startGame(room) {
     p.role = roles[i]; p.alive = true; p.loverId = null; p.voted = false; p.alphaUsed = false;
     p.potions = p.role === 'witch' ? { heal: 1, poison: 1 } : null;
   });
-  room.round = 1; room.winner = null; room.winText = null; room.log = []; room.chat = [];
+  room.round = 1; room.winner = null; room.winText = null; room.log = []; room.chat = []; room.wolfChat = [];
   log(room, `Game dimulai. ${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Werewolf.`);
   // Peran dibagikan, tapi Ronde 1 BELUM mulai: fase 'reveal'. Tiap pemain
   // membalik kartunya sendiri di Room (server hanya mengirim peranmu
@@ -293,6 +294,15 @@ function nextNightStep(room) { room.nightStepIndex++; runNightStep(room); }
 function nightAction(room, player, data) {
   if (room.phase !== 'night') return { error: 'Bukan fase malam.' };
   const step = room.nightStep; const n = room.night;
+  // Lewati: hanya aktor giliran ini yang boleh melewati, lalu lanjut ke langkah berikut.
+  const actor = step === 'cupid' ? player.role === 'cupid'
+    : step === 'werewolf' ? WOLF_ROLES.includes(player.role)
+    : step === 'alpha' ? player.role === 'alpha'
+    : step === 'witch' ? player.role === 'witch'
+    : step === 'seer' ? player.role === 'seer'
+    : step === 'doctor' ? player.role === 'doctor' : false;
+  if (!actor) return { error: 'Bukan giliranmu.' };
+  if (data && data.skip) { nextNightStep(room); return { ok: true }; }
   const target = data && data.targetId ? room.players.get(data.targetId) : null;
   if (step === 'cupid' && player.role === 'cupid' && Array.isArray(data.targetIds) && data.targetIds.length === 2) {
     n.cupidChoice = data.targetIds; nextNightStep(room); return { ok: true };
@@ -573,7 +583,14 @@ function handle(ws, msg, ip) {
   if (msg.type === 'vote') { const r = castVote(room, player, msg.targetId); if (r.error) return send(ws, { type: 'error', message: r.error }); return; }
   if (msg.type === 'chat') {
     if (typeof msg.text !== 'string' || !msg.text.trim()) return;
-    room.chat.push({ name: player.name, text: msg.text.slice(0, 200) });
+    // Dua kanal: 'village' untuk semua, 'wolf' hanya untuk tim Werewolf.
+    // Chat Werewolf tidak pernah dikirim ke warga — stateFor memfilternya.
+    if (msg.channel === 'wolf') {
+      if (!isWolfTeam(player)) return send(ws, { type: 'error', message: 'Chat Werewolf hanya untuk tim Werewolf.' });
+      room.wolfChat.push({ name: player.name, text: msg.text.slice(0, 200) });
+    } else {
+      room.chat.push({ name: player.name, text: msg.text.slice(0, 200) });
+    }
     return pushState(room);
   }
   if (msg.type === 'hunter_shot') { // Hunter yang mati memilih target tembakan

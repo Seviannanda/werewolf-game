@@ -145,8 +145,9 @@
          dihapus — isinya sudah ada di kartu Event kanan ini. -->
     <div id="info-pair" class="info-pair">
       <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
-      <div id="event-box"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
+      <div id="event-box"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p></div>
     </div>
+    <button id="btn-event-next" class="primary full hidden" type="button">Lanjut</button>
     <!-- Kartu pesan fase saat ini (#phase-msg): satu kartu tepat di bawah
          info-pair yang menjelaskan apa yang sedang dimulai — giliran
          malam, hasil pagi, mode penonton, mulai diskusi, dst. Isinya
@@ -170,7 +171,13 @@
          supaya user sempat membaca siapa yang mati semalam. -->
     <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p><div class="turn-progress"><div id="dawn-bar"></div></div><p id="dawn-count" class="dawn-count"></p><button id="btn-dawn-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
-    <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
+    <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div>
+      <div class="pick-skip-row"><button id="btn-night-skip" class="skip-btn" type="button">⏭ Lewati — tidak pilih siapa-siapa</button></div>
+      <div id="night-confirm" class="hidden">
+        <p id="night-picked-text"></p>
+        <div class="row"><button id="btn-night-confirm" class="primary" type="button">✅ Konfirmasi</button><button id="btn-night-cancel" class="ghost" type="button">Batalkan</button></div>
+      </div>
+    </div>
     <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
     <div id="seer-box" class="seer-box hidden"><h3>🔮 Hasil terawangan</h3><div id="seer-results"></div><p class="hint">Hanya kamu (Peramal) yang bisa melihat ini. Ketuk kotak pemain yang sudah dicek untuk membalik kartunya dan melihat perannya.</p></div>
     <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
@@ -181,7 +188,8 @@
        di kanan bawah membuka drawer dengan seluruh chat + input. -->
   <button id="btn-chat-fab" class="chat-fab hidden" aria-label="Buka chat">💬<span id="chat-badge" class="chat-badge hidden">0</span></button>
   <div id="chat-drawer" class="chat-drawer hidden" role="dialog" aria-label="Chat game">
-    <div class="chat-drawer-head"><h3>💬 Chat (teks saja)</h3><button id="btn-chat-close" type="button" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
+    <div class="chat-drawer-head"><h3 id="chat-title">🏡 Chat Desa</h3><button id="btn-chat-close" type="button" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
+    <div class="chat-tabs"><button id="chat-tab-village" class="chat-tab active" type="button">🏡 Desa</button><button id="chat-tab-wolf" class="chat-tab hidden" type="button">🐺 Werewolf</button></div>
     <div id="chat-log"></div>
     <div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div>
   </div>

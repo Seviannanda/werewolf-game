@@ -574,6 +574,8 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
   border:2px solid rgba(255,255,255,.45);
   box-shadow:0 10px 26px rgba(0,0,0,.55), 0 0 0 4px rgba(139,92,246,.2);
 }
+/* Kalau user adalah Werewolf, bubble memakai tema merah gelap pack. */
+.chat-fab.ww{background:linear-gradient(180deg,#b91c1c,#7f1d1d);box-shadow:0 10px 26px rgba(0,0,0,.55), 0 0 0 4px rgba(248,113,113,.25)}
 .chat-badge{
   position:absolute; top:-6px; right:-6px; min-width:24px; height:24px;
   border-radius:999px; background:#ef4444; color:#fff; font-size:12px; font-weight:800;
@@ -616,3 +618,27 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 .seer-line{padding:7px 10px; background:rgba(255,255,255,.06); border:1px solid var(--line-soft); border-radius:10px; margin-bottom:6px; font-size:14.5px}
 .gcard.seer-checked{cursor:pointer}
 .gcard.seer-checked .gfront{outline:2px dashed #c084fc}
+
+/* ---- Two-step target confirm (2026-12-05) ---- */
+/* Klik pemain hanya MENANDAI pilihan (highlight emas); pilihan baru
+   berlaku setelah tombol Konfirmasi diklik — mencegah salah klik. */
+#night-targets button.picked{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#fde68a;color:#fff;box-shadow:0 0 0 2px rgba(245,158,11,.5),0 4px 14px rgba(245,158,11,.35)}
+.pick-skip-row{border-top:1px dashed rgba(251,191,36,.45);margin-top:10px;padding-top:10px}
+.pick-skip-row .skip-btn{width:100%}
+#night-confirm{margin-top:10px}
+#night-picked-text{margin:0 0 8px;font-weight:600;color:var(--gold)}
+#night-confirm .row{display:flex;gap:8px}
+#night-confirm .row button{flex:1}
+/* Lanjut event: selalu full-width di bawah info-pair, bukan di dalam kartu kanan. */
+#btn-event-next{width:100%;margin:12px 0}
+
+/* ---- Chat Werewolf vs Chat Desa (2026-12-05) ---- */
+.chat-tabs{display:flex;gap:8px;margin-bottom:8px}
+.chat-tab{flex:1;min-height:38px;background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:none;font-size:14px}
+.chat-tab.active{background:linear-gradient(180deg,#8b5cf6,#6d28d9);border-color:#a78bfa}
+.chat-tab.wolf-tab.active{background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#f87171}
+.chat-drawer.ww{border-color:#f87171;background:linear-gradient(180deg,#450a0a,#1f0a0a)}
+.chat-drawer.ww #chat-title{color:#fca5a5}
+.chat-drawer.ww #chat-log div{background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.35)}
+.chat-drawer.ww #chat-log div b{color:#fca5a5}
+.chat-drawer.ww .chat-tab{border-color:rgba(248,113,113,.4)}
