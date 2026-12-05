@@ -60,7 +60,7 @@ function closeChatDrawer() {
 const chatFab = $('btn-chat-fab');
 if (chatFab) chatFab.onclick = () => { chatOpen ? closeChatDrawer() : openChatDrawer(); };
 const chatCloseBtn = $('btn-chat-close');
-if (chatCloseBtn) chatCloseBtn.onclick = closeChatDrawer();
+if (chatCloseBtn) chatCloseBtn.onclick = closeChatDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && chatOpen) closeChatDrawer(); });
 // Hasil terawangan Peramal (persisten, hanya Peramal yang melihat).
 function renderSeerBox() {
@@ -797,7 +797,10 @@ function renderGame(s) {
   // dalam kartu game dihapus supaya tidak double.
   setPhaseBg(s.phase);
   const eb = $('event-banner');
-  if (s.event && s.phase !== 'lobby') { eb.classList.remove('hidden'); eb.textContent = '🎲 Event: ' + (EVENTS[s.event] || s.eventName || s.event); } else eb.classList.add('hidden');
+  // Banner event atas disembunyikan saat fase 'event' demo — di fase itu
+  // kartu Event sudah tampil di pasangan kanan (info-pair) dengan tombol
+  // Lanjut, jadi banner di atas hanya akan jadi duplikat ketiga.
+  if (s.event && s.phase !== 'lobby' && s.phase !== 'event') { eb.classList.remove('hidden'); eb.textContent = '🎲 Event: ' + (EVENTS[s.event] || s.eventName || s.event); } else eb.classList.add('hidden');
   // Timer hitung mundur (dari server) + progress bar kartu giliran malam.
   clearInterval(timerInt);
   const tick = () => {
@@ -1745,6 +1748,13 @@ window.__werewolfDemo = {
   chatDrawerOpen: () => !$('chat-drawer').classList.contains('hidden'),
   openChat: () => openChatDrawer(),
   closeChat: () => closeChatDrawer(),
+  clickChatClose: () => { const b = $('btn-chat-close'); if (b) { b.click(); return true; } return false; },
+  clickChatFab: () => { const b = $('btn-chat-fab'); if (b) { b.click(); return true; } return false; },
+  infoPairChildren: () => [...document.querySelectorAll('#info-pair > *')].map(e => e.id),
+  infoPairDisplay: () => getComputedStyle($('info-pair')).display,
+  infoPairDirection: () => getComputedStyle($('info-pair')).display === 'flex' ? getComputedStyle($('info-pair')).flexDirection : '',
+  eventBoxHidden: () => $('event-box').classList.contains('hidden'),
+  eventBannerHidden: () => $('event-banner').classList.contains('hidden'),
   chatBadgeText: () => $('chat-badge').textContent,
   chatBadgeHidden: () => $('chat-badge').classList.contains('hidden'),
   phaseBgClass: () => document.body.className,

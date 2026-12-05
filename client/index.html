@@ -155,8 +155,10 @@
     <!-- Transisi fajar: 10 detik dengan hitung mundur + tombol Lanjut,
          supaya user sempat membaca siapa yang mati semalam. -->
     <div id="dawn-box" class="dawn-box hidden"><h3 id="dawn-title"></h3><p id="dawn-text"></p><div class="turn-progress"><div id="dawn-bar"></div></div><p id="dawn-count" class="dawn-count"></p><button id="btn-dawn-next" class="primary">Lanjut</button></div>
-    <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
-    <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
+    <div id="info-pair" class="info-pair">
+      <div id="last-msg-box" class="last-msg"><h3>📰 Pesan terakhir</h3><p id="last-msg-text">Belum ada pesan.</p></div>
+      <div id="event-box" class="hidden"><h3 id="event-title">🎲 Event Malam Ini</h3><p id="event-text"></p><button id="btn-event-next" class="primary">Lanjut</button></div>
+    </div>
     <div id="demo-wait-box" class="hidden"><h3 id="demo-wait-title"></h3><p id="demo-wait-desc"></p><button id="btn-demo-wait-next" class="primary">Lanjut</button></div>
     <div id="discuss-box" class="hidden"><h3>💬 Diskusi</h3><p>Baca chat bot di bawah, lalu lanjut ke voting kalau sudah siap. Tidak ada batas waktu otomatis.</p><button id="btn-discuss-next" class="primary">Lanjut ke Voting</button></div>
     <div id="night-box" class="hidden"><h3 id="night-title"></h3><p id="night-desc"></p><div id="night-targets"></div></div>
@@ -170,7 +172,7 @@
        di kanan bawah membuka drawer dengan seluruh chat + input. -->
   <button id="btn-chat-fab" class="chat-fab hidden" aria-label="Buka chat">💬<span id="chat-badge" class="chat-badge hidden">0</span></button>
   <div id="chat-drawer" class="chat-drawer hidden" role="dialog" aria-label="Chat game">
-    <div class="chat-drawer-head"><h3>💬 Chat (teks saja)</h3><button id="btn-chat-close" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
+    <div class="chat-drawer-head"><h3>💬 Chat (teks saja)</h3><button id="btn-chat-close" type="button" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
     <div id="chat-log"></div>
     <div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div>
   </div>

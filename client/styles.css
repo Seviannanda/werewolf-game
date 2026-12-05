@@ -501,6 +501,22 @@ body.compact .slim-header{
   background:rgba(255,255,255,.045); border:1px solid var(--line-soft);
   border-radius:14px; padding:12px 14px; margin:10px 0;
 }
+/* ---- Pesan terakhir + Event bersebelahan (kiri-kanan), ada batasnya ----
+   Satu wadah, dua kartu: kiri Pesan terakhir, kanan Event, dipisah garis
+   vertikal yang jelas. Flex (bukan grid 2 kolom) supaya kalau kartu Event
+   sedang tersembunyi, Pesan terakhir otomatis melebar penuh. Di HP sempit
+   (<520px) keduanya menumpuk vertikal — Pesan terakhir di atas, Event di
+   bawah — dengan garis pemisah horizontal. */
+.info-pair{
+  display:flex; align-items:stretch; margin:10px 0;
+  border:1px solid var(--line-soft); border-radius:14px; overflow:hidden;
+}
+.info-pair > *{flex:1 1 0; min-width:0; margin:0 !important; border:0 !important; border-radius:0 !important}
+.info-pair > #event-box{border-left:1.5px solid var(--line) !important}
+@media (max-width:520px){
+  .info-pair{flex-direction:column}
+  .info-pair > #event-box{border-left:0 !important; border-top:1.5px solid var(--line) !important}
+}
 .last-msg h3{margin:0 0 4px; font-size:15px}
 .last-msg p{margin:0; color:var(--muted); font-size:14px}
 /* Voting: abstain + konfirmasi kunci vote. */
@@ -575,7 +591,7 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 }
 .chat-drawer-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
 .chat-drawer-head h3{margin:0; font-size:16px}
-.chat-drawer .chat-close{position:static; width:38px; height:38px; min-height:38px}
+.chat-drawer .chat-close{position:relative; z-index:2; width:44px; height:44px; min-height:44px; cursor:pointer; pointer-events:auto}
 .chat-drawer #chat-log{max-height:38vh; flex:1}
 .chat-drawer .row{margin:8px 0 0}
 /* ---- Witch: dua kotak terpisah (Heal / Racun) dengan pemisah ---- */
