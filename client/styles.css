@@ -304,7 +304,14 @@ li.dead span:first-child{text-decoration:line-through}
 #end-box.end-lovers{background:linear-gradient(160deg,#831843,#500724 75%); border:2px solid #f472b6}
 #end-box.end-lovers #win-title{color:#fbcfe8}
 #end-box.end-lovers #win-text{color:#fce7f3}
-#all-roles li{background:rgba(255,255,255,.04); border:1px solid var(--line-soft); border-radius:12px; margin-bottom:6px}
+#all-roles{list-style:none; padding:0; margin:0 0 12px; text-align:left}
+#all-roles li{background:rgba(255,255,255,.04); border:1px solid var(--line-soft); border-radius:12px; margin-bottom:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px}
+#all-roles .reveal-role{display:flex; align-items:center; gap:8px}
+.fac-badge{font-style:normal; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap}
+.fac-badge.fac-good{background:#14532d; color:#a7f3d0; border:1px solid #34d399}
+.fac-badge.fac-bad{background:#4c0519; color:#fecdd3; border:1px solid #fb7185}
+.fac-badge.fac-neutral{background:#334155; color:#e2e8f0; border:1px solid #94a3b8}
+.fac-badge.fac-mayor{background:#78350f; color:#fde68a; border:1px solid #fbbf24}
 footer{text-align:center; color:var(--faint); padding:14px 14px 26px; font-size:12.5px; max-width:600px; margin:0 auto}
 footer code{color:#c4b5fd}
 @media (max-width:420px){

@@ -260,8 +260,12 @@ function narrScriptFor(room) {
 // State yang boleh dilihat tiap pemain: perannya sendiri disembunyikan dari orang lain.
 // Narator (me.isNarrator) melihat SEMUA peran lewat allRoles, tapi dia
 // bukan pemain: tidak masuk daftar players, tidak bisa vote / beraksi.
+// Saat game SELESAI (phase 'ended'), allRoles dikirim ke SEMUA pemain —
+// layar akhir mengungkap semua peran (bug 2026-12-06: layar akhir
+// membaca s.players yang tidak pernah berisi role, jadi selalu '?').
 function stateFor(room, me, narr) {
   const isNarr = !!narr;
+  const ended = room.phase === 'ended';
   const canSeeWolf = isNarr || (isWolfTeam(me) && me.role !== 'traitor'); // Pengkhianat hanya tahu 1 Serigala (nerf 2026-12-06), jadi tidak lihat tally pack.
   return {
     type: 'state', code: room.code, phase: room.phase, round: room.round,
@@ -279,7 +283,7 @@ function stateFor(room, me, narr) {
         shields: me.role === 'survivor' ? (me.shields || 0) : null,
         infectedNames: me.role === 'blight' ? [...(room.infected || [])].map(id => pname(room, id)) : null,
         doctorVictims: me.role === 'doctor' && room.phase === 'night' && room.nightStep === 'doctor' && room.night ? (room.night.doctorVictims || []).map(id => { const pl = room.players.get(id); return pl ? { id: pl.id, name: pl.name } : null; }).filter(Boolean) : null, doctorSaveMax: me.role === 'doctor' ? (room.doctorSaveMax || 1) : null } : null,
-    allRoles: isNarr ? [...room.players.values()].map(p => ({ id: p.id, name: p.name, role: p.role, roleName: p.role ? ROLES[p.role].name : null, alive: p.alive })) : null,
+    allRoles: (isNarr || ended) ? [...room.players.values()].map(p => ({ id: p.id, name: p.name, role: p.role, roleName: p.role ? ROLES[p.role].name : null, alive: p.alive, faction: factionOf(room, p) })) : null,
     wolfTally: canSeeWolf ? wolfTallyFor(room) : null,
     history: isNarr ? (room.history || []).slice(-80) : null,
     nightStep: room.nightStep, pendingOut: room.pendingOut || null, enraged: !!room.enraged, morning: room.morning, votes: room.phase === 'voting' && room.event === 'kabut' ? null : room.votes, // Kabut Tebal: voting anonim
@@ -1331,7 +1335,11 @@ function handle(ws, msg, ip) {
     }
     if (msg.type === 'chat') {
       if (typeof msg.text !== 'string' || !msg.text.trim()) return;
-      roomN.chat.push({ name: narr.name, text: msg.text.slice(0, 200), narrator: true });
+      // Narator memantau chat Serigala dan boleh mengumumkan di sana
+      // (badge emas, sama seperti di Mode Demo) — tapi TIDAK PERNAH
+      // mengirim sebagai Serigala: pesannya selalu bertanda Narator.
+      const m = { name: narr.name, text: msg.text.slice(0, 200), narrator: true };
+      if (msg.channel === 'wolf') roomN.wolfChat.push(m); else roomN.chat.push(m);
       return pushState(roomN);
     }
     if (msg.type === 'play_again' && roomN.phase === 'ended') {

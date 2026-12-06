@@ -84,6 +84,15 @@ werewolf-game/
   Serigala, Alpha, Fatamorgana, Penyihir Jahat, Peramal, Penyelidik,
   Pembunuh Berantai, Dokter, Penjaga, Penyihir, Wabah — plus Voting.
   Diskusi terpisah 1–3 menit. Preset: Kilat / Normal / Santai.
+  Tampilan lobby sederhana: preset + 3 slider (Malam = semua peran
+  malam sekaligus, Voting, Diskusi); detail per peran ada di balik
+  tombol "Detail per peran". Mengubah satu slider detail membuat
+  preset jadi Custom.
+- **Chat 2 kanal**: Chat Desa untuk semua, Chat Serigala (tema merah
+  gelap) hanya untuk tim Serigala — dan Narator, yang memantau
+  percakapan pack sebagai moderator. Narator mengirim pengumuman
+  dengan badge emas di kedua kanal; warga tidak pernah melihat
+  tab Serigala maupun isinya.
 - **Voting pack Serigala (mayoritas)**: tiap malam, semua serigala
   hidup (Serigala, Alpha, Serigala Tunggal, Anak Serigala — Pengkhianat tidak ikut) memberi
   vote 1 korban (2 korban saat Bulan Purnama, atau saat pack murka
@@ -243,6 +252,11 @@ terbaca browser. Satu-satunya cara yang benar adalah file
 6. Ulangi sampai: Warga menang (semua tim Serigala habis),
    Serigala menang (jumlahnya sama dengan Warga), atau ada
    pemenang solo (Tukang Kulit / Serigala Tunggal / sepasang kekasih).
+   Saat game selesai, layar akhir menampilkan banner pemenang DAN
+   mengungkap peran SEMUA pemain (nama + peran + badge kubu
+   Pihak Baik / Pihak Jahat / Netral). Selama game berjalan peran
+   tetap rahasia — server hanya mengirim daftar peran ke semua
+   pemain setelah fase 'ended'.
 
 ## Troubleshooting
 

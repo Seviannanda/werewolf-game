@@ -12,6 +12,14 @@ const ROLES = {
   sorcerer: 'Penyihir Jahat', doppel: 'Peniru', serial: 'Pembunuh Berantai',
   blight: 'Wabah', survivor: 'Penyintas', lover: 'Kekasih', cub: 'Anak Serigala',
 };
+const ROLE_FACTION = {
+  werewolf: 'bad', villager: 'good', seer: 'good', doctor: 'good', guardian: 'good',
+  witch: 'good', hunter: 'good', cupid: 'good', lover: 'neutral', mayor: 'Mayor',
+  apprentice: 'good', mason: 'good', traitor: 'bad', alpha: 'bad', lone: 'bad',
+  cub: 'bad', lycan: 'good', tanner: 'neutral', sheriff: 'good', investigator: 'good',
+  castor: 'good', pollux: 'bad', mirage: 'bad', sorcerer: 'bad', doppel: 'neutral',
+  serial: 'neutral', blight: 'neutral', survivor: 'neutral',
+};
 const TIMER_DEFS = [
   ['doppel', 'Peniru pilih yang ditiru', 20], ['cupid', 'Cupid jodohkan', 20],
   ['lover', 'Kekasih pilih pasangan', 20], ['werewolf', 'Serigala pilih korban', 30],
@@ -22,6 +30,8 @@ const TIMER_DEFS = [
   ['witch', 'Penyihir pakai ramuan', 20], ['blight', 'Wabah tulari', 20],
   ['voting', 'Voting', 30], ['discussion', 'Diskusi (detik)', 120],
 ];
+// Kunci timer langkah malam (semua TIMER_DEFS kecuali Voting & Diskusi).
+const NIGHT_TIMER_KEYS = TIMER_DEFS.filter(([k]) => k !== 'voting' && k !== 'discussion').map(([k]) => k);
 const EVENTS = {
   bulan_purnama: 'Bulan Purnama — Serigala pilih 2 korban.',
   kabut: 'Kabut Tebal — voting anonim.', gerhana: 'Gerhana Bulan — Serigala & Peramal tidak beraksi.',
@@ -239,17 +249,23 @@ function renderChatLog() {
   logEl.scrollTop = logEl.scrollHeight;
 }
 function updateChatTabs() {
-  const isWolf = userIsWolf() || !!(demo && demo.narrator); // Narator demo juga membaca chat pack
+  // Narator (multiplayer maupun demo) juga membaca chat pack — dia moderator
+  // dan harus memantau percakapan tim Serigala. Warga tetap tidak melihat tab ini.
+  const canSeeWolf = userIsWolf() || isNarrator || !!(demo && demo.narrator);
   const wolfBtn = $('chat-tab-wolf'), villageBtn = $('chat-tab-village');
-  if (wolfBtn) { wolfBtn.classList.toggle('hidden', !isWolf); wolfBtn.classList.toggle('wolf-tab', true); wolfBtn.classList.toggle('active', chatTab === 'wolf'); }
+  if (wolfBtn) { wolfBtn.classList.toggle('hidden', !canSeeWolf); wolfBtn.classList.toggle('wolf-tab', true); wolfBtn.classList.toggle('active', chatTab === 'wolf'); }
   if (villageBtn) villageBtn.classList.toggle('active', chatTab === 'village');
-  if (!isWolf && chatTab === 'wolf') chatTab = 'village';
+  if (!canSeeWolf && chatTab === 'wolf') chatTab = 'village';
   const title = $('chat-title');
-  if (title) title.textContent = chatTab === 'wolf' ? '🐺 Chat Serigala — hanya tim Serigala' : '🏡 Chat Desa';
+  if (title) title.textContent = chatTab === 'wolf' ? ((isNarrator || (demo && demo.narrator)) ? '🐺 Chat Serigala — Narator memantau' : '🐺 Chat Serigala — hanya tim Serigala') : '🏡 Chat Desa';
   const drawer = $('chat-drawer');
   if (drawer) drawer.classList.toggle('ww', chatTab === 'wolf');
   const fab = $('btn-chat-fab');
-  if (fab) fab.classList.toggle('ww', isWolf);
+  if (fab) fab.classList.toggle('ww', userIsWolf());
+  // Placeholder input: Narator di tab Serigala mengirim pengumuman (badge emas),
+  // bukan sebagai Serigala.
+  const inp = $('chat-in');
+  if (inp) inp.placeholder = chatTab === 'wolf' ? ((isNarrator || (demo && demo.narrator)) ? 'Umumkan ke tim Serigala…' : 'Tulis pesan ke pack…') : 'Tulis pesan…';
   renderChatLog();
 }
 function updateChatBadge() {
@@ -782,9 +798,49 @@ function renderTimers() {
   document.querySelectorAll('[data-timer]').forEach(el => el.oninput = () => {
     settings.timers[el.dataset.timer] = Number(el.value);
     el.parentElement.querySelector('b').textContent = el.value + ' dtk';
+    syncTimerPresetSelect(); syncSimpleTimers();
     updateLobbyMeta();
     if (ws) send({ type: 'update_settings', settings });
   });
+  syncSimpleTimers(); syncTimerPresetSelect();
+}
+// Tampilan timer sederhana: preset + 3 slider (Malam, Voting, Diskusi).
+// Slider Malam menyamakan semua timer langkah malam; detail per peran ada
+// di balik tombol "Detail per peran". Mengubah satu slider detail membuat
+// preset jadi Custom (pola yang sama dengan preset peran).
+let timerDetailOpen = false;
+function nightTimerValue() {
+  const vals = NIGHT_TIMER_KEYS.map(k => settings.timers[k] || 20);
+  const first = vals[0];
+  return vals.every(v => v === first) ? first : Math.round(vals.reduce((a, b) => a + b, 0) / vals.length / 5) * 5;
+}
+function nightTimersUniform() {
+  const vals = NIGHT_TIMER_KEYS.map(k => settings.timers[k] || 20);
+  return vals.every(v => v === vals[0]);
+}
+function syncSimpleTimers() {
+  const set = (key, v) => { const el = document.querySelector(`[data-timer-simple="${key}"]`); if (!el) return; el.value = String(v); const b = el.parentElement.querySelector('b'); if (b) b.textContent = v + ' dtk'; };
+  set('night', nightTimerValue());
+  set('voting', settings.timers.voting || 30);
+  set('discussion', settings.timers.discussion || 120);
+  const hint = $('timer-night-hint');
+  if (hint) hint.classList.toggle('hidden', nightTimersUniform());
+}
+function syncTimerPresetSelect() {
+  const sel = $('timer-preset'); if (!sel) return;
+  const match = Object.entries(TIMER_PRESETS).find(([, p]) => TIMER_DEFS.every(([k]) => (settings.timers[k] || 0) === p[k]));
+  sel.value = match ? match[0] : 'custom';
+}
+function applySimpleTimer(key, v) {
+  if (key === 'night') for (const k of NIGHT_TIMER_KEYS) settings.timers[k] = v;
+  else settings.timers[key] = v;
+  // Samakan tampilan slider detail dengan nilai baru.
+  document.querySelectorAll('[data-timer]').forEach(el => {
+    const k = el.dataset.timer;
+    if (settings.timers[k] != null) { el.value = String(settings.timers[k]); const b = el.parentElement.querySelector('b'); if (b) b.textContent = settings.timers[k] + ' dtk'; }
+  });
+  syncTimerPresetSelect(); syncSimpleTimers(); updateLobbyMeta();
+  if (ws) send({ type: 'update_settings', settings });
 }
 // Setting peran manual: dikelompokkan per faksi dalam 3 grup lipat
 // (Good Side / Bad Side / Neutral) + grid ringkas 2 kolom, supaya halaman
@@ -931,6 +987,18 @@ $('timer-preset').onchange = e => {
   const p = TIMER_PRESETS[e.target.value]; if (!p) return;
   settings.timers = { ...p }; renderTimers(); updateLobbyMeta();
   if (ws && lobbyMode === 'multi') send({ type: 'update_settings', settings });
+};
+// Slider timer sederhana (Malam / Voting / Diskusi) + tombol detail per peran.
+document.querySelectorAll('[data-timer-simple]').forEach(el => el.oninput = () => {
+  const v = Number(el.value);
+  el.parentElement.querySelector('b').textContent = v + ' dtk';
+  applySimpleTimer(el.dataset.timerSimple, v);
+});
+const timerDetailBtn = $('timer-detail-toggle');
+if (timerDetailBtn) timerDetailBtn.onclick = () => {
+  timerDetailOpen = !timerDetailOpen;
+  const box = $('timers'); if (box) box.classList.toggle('hidden', !timerDetailOpen);
+  timerDetailBtn.innerHTML = (timerDetailOpen ? '▼' : '▶') + ' Detail per peran';
 };
 $('lobby-count').onchange = e => {
   const inp = $('lobby-count-custom');
@@ -1845,7 +1913,18 @@ function renderMirageMulti(s, me) {
     end.className = 'end-banner ' + banner.cls;
     $('win-title').textContent = `${banner.icon} ${banner.title}`;
     $('win-text').textContent = s.winText || 'Game selesai';
-    $('all-roles').innerHTML = s.players.map(p => `<li><span>${p.name}</span><span>${ROLES[p.role] || p.role || '?'}</span></li>`).join('');
+    // Layar akhir: UNGKAP SEMUA PERAN. Server mengirim allRoles ke semua
+    // pemain hanya saat game selesai (phase 'ended'); selama game berjalan
+    // allRoles = null dan daftar ini tidak tampil — peran tetap rahasia.
+    // JANGAN baca s.players di sini: daftar publik itu tidak pernah berisi
+    // role (bug 2026-12-06: semua baris menampilkan '?' saat game selesai).
+    const reveal = (s.allRoles && s.allRoles.length ? s.allRoles : s.players);
+    $('all-roles').innerHTML = reveal.map(p => {
+      const roleName = p.roleName || ROLES[p.role] || p.role || '?';
+      const fac = p.faction || ROLE_FACTION[p.role] || 'neutral';
+      const facCls = fac === 'Mayor' ? 'fac-mayor' : 'fac-' + fac;
+      return `<li><span>${p.name}${p.alive === false ? ' 🔴' : ''}</span><span class="reveal-role"><b>${roleName}</b> <em class="fac-badge ${facCls}">${FACTION_LABEL[fac] || 'Netral'}</em></span></li>`;
+    }).join('');
     $('btn-again').classList.toggle('hidden', !(me && me.isHost));
     animateIn(end, { duration: 600, scale: [0.96, 1] });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2005,7 +2084,7 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, wolfChat: demo.wolfChat || [], winner: demo.winner || null, winText: demo.winText || null, settings, wolfTally: demo.wolfTally || null, history: demo.narrator ? (demo.history || []) : null, narrator: demo.narrator ? { name: myName, connected: true } : null, narrScript: demo.narrator ? demoNarrScript() : '', allRoles: demo.narrator ? demo.players.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role], alive: p.alive })) : null, pendingOut: demo.pendingOut || null, enraged: !!demo.enraged };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, wolfChat: demo.wolfChat || [], winner: demo.winner || null, winText: demo.winText || null, settings, wolfTally: demo.wolfTally || null, history: demo.narrator ? (demo.history || []) : null, narrator: demo.narrator ? { name: myName, connected: true } : null, narrScript: demo.narrator ? demoNarrScript() : '', allRoles: (demo.narrator || demo.phase === 'ended') ? demo.players.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role], alive: p.alive, faction: demoFactionOf(p) })) : null, pendingOut: demo.pendingOut || null, enraged: !!demo.enraged };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
@@ -3470,6 +3549,21 @@ window.__werewolfDemo = {
   timerSliderKeys: () => [...document.querySelectorAll('#timers [data-timer]')].map(e => e.dataset.timer),
   timerSliderValue: k => { const el = document.querySelector('#timers [data-timer="' + k + '"]'); return el ? Number(el.value) : null; },
   setTimerSlider: (k, v) => { const el = document.querySelector('#timers [data-timer="' + k + '"]'); if (!el) return false; el.value = String(v); el.dispatchEvent(new window.Event('input')); return settings.timers[k]; },
+  timerSimpleKeys: () => [...document.querySelectorAll('#timers-simple [data-timer-simple]')].map(e => e.dataset.timerSimple),
+  timerSimpleValue: k => { const el = document.querySelector('#timers-simple [data-timer-simple="' + k + '"]'); return el ? Number(el.value) : null; },
+  setTimerSimple: (k, v) => { const el = document.querySelector('#timers-simple [data-timer-simple="' + k + '"]'); if (!el) return false; el.value = String(v); el.dispatchEvent(new window.Event('input')); return settings.timers[k === 'night' ? 'werewolf' : k]; },
+  timerDetailHidden: () => $('timers').classList.contains('hidden'),
+  clickTimerDetail: () => { const b = $('timer-detail-toggle'); if (b) { b.click(); return true; } return false; },
+  timerDetailToggleText: () => $('timer-detail-toggle').textContent,
+  timerPresetValue: () => $('timer-preset').value,
+  timerNightHintVisible: () => !$('timer-night-hint').classList.contains('hidden'),
+  chatWolfTabVisible: () => !$('chat-tab-wolf').classList.contains('hidden'),
+  chatTab: () => chatTab,
+  clickChatTab: t => { const b = $(t === 'wolf' ? 'chat-tab-wolf' : 'chat-tab-village'); if (b) { b.click(); return true; } return false; },
+  chatLogText: () => $('chat-log').textContent,
+  chatTitleText: () => $('chat-title').textContent,
+  chatInputPlaceholder: () => $('chat-in').placeholder,
+  chatBadgeCount: () => { const b = $('chat-badge'); return b && !b.classList.contains('hidden') ? b.textContent : '0'; },
   demoMirageActivate: () => demoMirageActivate(),
   demoMirageSkip: () => demoMirageSkip(),
   demoNightMirageActive: () => !!(demo && demo.night && demo.night.mirageActive),
