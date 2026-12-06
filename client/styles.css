@@ -178,6 +178,23 @@ li.dead span:first-child{text-decoration:line-through}
   .timer-setting .timer-value{min-width:56px; font-size:14px}
 }
 #role-manual{margin-top:6px}
+/* Titik status koneksi homepage: hijau = terhubung, merah = terputus.
+   URL server tidak pernah ditampilkan — hanya titik + kata status. */
+.ws-dot{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--green); vertical-align:middle; margin-right:2px}
+.ws-dot.off{background:var(--red)}
+/* Banner reconnect: muncul di atas saat koneksi putus & menyambung lagi. */
+.reconnect-banner{position:sticky; top:8px; z-index:30; margin:0 0 10px; padding:10px 14px; border-radius:12px; background:#78350f; border:1px solid var(--gold); color:#fef3c7; font-weight:700; text-align:center}
+/* Setting peran manual: 3 grup lipat per faksi + grid ringkas 2 kolom. */
+.manual-group{border:1px solid var(--line-soft); border-radius:12px; margin:8px 0; overflow:hidden}
+.manual-group-head{width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; background:rgba(255,255,255,.06); border:0; padding:10px 12px; font-weight:700; cursor:pointer; min-height:44px; color:var(--text); box-shadow:none; text-align:left}
+.manual-group-head .badge{background:var(--gold); color:#111; border-radius:999px; padding:2px 9px; font-size:12px; white-space:nowrap}
+.manual-grid{display:grid; grid-template-columns:1fr 1fr; gap:0 16px; padding:4px 12px 10px}
+.manual-row{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.05)}
+.manual-row:last-child{border-bottom:0}
+.manual-row .pill{display:flex; align-items:center; gap:6px}
+.manual-row .pill button{min-height:32px; padding:4px 11px; box-shadow:none}
+.manual-row .pill b{min-width:20px; text-align:center; color:var(--gold-soft)}
+@media (max-width:600px){.manual-grid{grid-template-columns:1fr}}
 /* Room — ruang tunggu: pemain sebagai kartu-kartu dalam grid (bukan
    daftar memanjang), minimalis, 3 kolom di layar lebar, 2 di HP. */
 .room-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0}

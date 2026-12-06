@@ -18,36 +18,36 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1, L
 // team: 'wolf' | 'village' | 'solo' | 'lovers'
 // night: urutan aksi malam. null = tidak ada aksi malam.
 const ROLES = {
-  // team: 'wolf' = Bad Side | 'village' = Good Side | 'solo'/'neutral' = Neutral
+  // team: 'wolf' = Pihak Jahat | 'village' = Pihak Baik | 'solo'/'neutral' = Netral
   // night: kunci langkah malam. null = tidak ada aksi malam (atau aksi kapan saja, cth. Sheriff).
-  werewolf:     { name: 'Werewolf',        team: 'wolf',    night: 'werewolf', max: 8,  desc: 'Tiap malam pilih 1 korban bersama pack (voting mayoritas). Malam 1 belum saling tahu.' },
+  werewolf:     { name: 'Serigala',        team: 'wolf',    night: 'werewolf', max: 8,  desc: 'Tiap malam pilih 1 korban bersama pack (voting mayoritas). Malam 1 belum saling tahu.' },
   villager:     { name: 'Warga',           team: 'village', night: null,       max: 40, desc: 'Tanpa kekuatan. Menang lewat diskusi dan voting.' },
-  seer:         { name: 'Peramal',         team: 'village', night: 'seer',     max: 1,  desc: 'Tiap malam cek 1 pemain: kubunya Good / Bad / Neutral. Mayor langsung teridentifikasi.' },
+  seer:         { name: 'Peramal',         team: 'village', night: 'seer',     max: 1,  desc: 'Tiap malam cek 1 pemain: kubunya Pihak Baik / Pihak Jahat / Netral. Mayor langsung teridentifikasi.' },
   doctor:       { name: 'Dokter',          team: 'village', night: 'doctor',   max: 1,  desc: 'Moderator membisikkan daftar korban malam itu; Dokter pilih 1 nama untuk diselamatkan. Hanya bisa menyelamatkan 1 orang per 2 malam.' },
-  guardian:     { name: 'Guardian',        team: 'village', night: 'guardian', max: 1,  desc: 'Lindungi 1 pemain dari serangan malam. Tidak boleh melindungi pemain yang sama 2 malam berturut-turut. Malam 1 diberi tahu siapa Mayor.' },
-  witch:        { name: 'Witch',           team: 'village', night: 'witch',    max: 1,  desc: 'Pilih salah satu per malam: 1 racun ATAU 1 ramuan bangkit (max 3 ronde lalu, tidak bisa bangkitkan Peramal). Event Pasar Gelap: ramuan ke-3 tukar nyawa.' },
+  guardian:     { name: 'Penjaga',         team: 'village', night: 'guardian', max: 1,  desc: 'Lindungi 1 pemain dari serangan malam. Tidak boleh melindungi pemain yang sama 2 malam berturut-turut. Malam 1 diberi tahu siapa Mayor.' },
+  witch:        { name: 'Penyihir',        team: 'village', night: 'witch',    max: 1,  desc: 'Pilih salah satu per malam: 1 racun ATAU 1 ramuan bangkit (max 3 ronde lalu, tidak bisa bangkitkan Peramal). Event Pasar Gelap: ramuan ke-3 tukar nyawa.' },
   hunter:       { name: 'Pemburu',         team: 'village', night: null,       max: 1,  desc: 'Saat mati, langsung menembak 1 pemain lain.' },
   cupid:        { name: 'Cupid',           team: 'village', night: 'cupid',    max: 1,  desc: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih. Ikatan aktif mulai Malam 2.' },
-  lover:        { name: 'Lover',           team: 'neutral', night: 'lover',    max: 1,  desc: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati. Menang mengikuti kubu pasangan.' },
+  lover:        { name: 'Kekasih',         team: 'neutral', night: 'lover',    max: 1,  desc: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati. Menang mengikuti kubu pasangan.' },
   mayor:        { name: 'Wali Kota',       team: 'village', night: null,       max: 1,  desc: 'Suara dihitung dua hanya saat voting seri. Veto hukuman gantung 1x sepanjang game.' },
-  apprentice:   { name: 'Apseer',          team: 'village', night: null,       max: 1,  desc: 'Murid Peramal — jadi Peramal kalau Peramal mati.' },
-  mason:        { name: 'Mason',           team: 'village', night: null,       max: 3,  desc: 'Saling tahu sesama Mason sejak awal.' },
-  traitor:      { name: 'Traitor',         team: 'wolf',    night: null,       max: 1,  desc: 'Terbaca Bad Side saat diterawang. Tahu 1 Werewolf mulai Malam 2, mengacaukan diskusi. Tidak ikut membunuh.' },
-  alpha:        { name: 'Serigala Alpha',  team: 'wolf',    night: 'alpha',    max: 1,  desc: 'Sekali sepanjang game, mulai Malam 2: ubah 1 warga jadi Werewolf. Terbaca Bad Side saat diterawang.' },
-  lone:         { name: 'Lone Wolf',       team: 'solo',    night: 'werewolf', max: 1,  desc: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Bad Side saat diterawang.' },
-  cub:          { name: 'Wolf Cub',        team: 'wolf',    night: 'werewolf', max: 1,  desc: 'Ikut membunuh bersama Werewolf. Kalau digantung atau ditembak Sheriff, pack murka: malam berikut bunuh 2.' },
-  lycan:        { name: 'Lycan',           team: 'village', night: null,       max: 1,  desc: 'Warga biasa, tapi di mata Peramal selalu terbaca Good Side.' },
-  tanner:       { name: 'Tanner',          team: 'solo',    night: null,       max: 1,  desc: 'Menang sendirian kalau dikeluarkan lewat voting.' },
-  sheriff:      { name: 'Sheriff',         team: 'village', night: null,       max: 1,  desc: 'Bisa menembak kapan saja (2 peluru se-game). Tidak bisa menembak di Ronde 1. Kalau salah menembak Good Side, Sheriff ikut mati.' },
-  investigator: { name: 'Investigator',    team: 'village', night: 'investigator', max: 1, desc: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar. Rumah Werewolf/Alpha/Serial Killer: tidak ada barang.' },
-  castor:       { name: 'Castor',          team: 'village', night: null,       max: 1,  desc: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Werewolf.' },
+  apprentice:   { name: 'Murid Peramal',   team: 'village', night: null,       max: 1,  desc: 'Murid Peramal — jadi Peramal kalau Peramal mati.' },
+  mason:        { name: 'Tukang Batu',     team: 'village', night: null,       max: 3,  desc: 'Saling tahu sesama Tukang Batu sejak awal.' },
+  traitor:      { name: 'Pengkhianat',     team: 'wolf',    night: null,       max: 1,  desc: 'Terbaca Pihak Jahat saat diterawang. Tahu 1 Serigala mulai Malam 2, mengacaukan diskusi. Tidak ikut membunuh.' },
+  alpha:        { name: 'Alpha',           team: 'wolf',    night: 'alpha',    max: 1,  desc: 'Sekali sepanjang game, mulai Malam 2: ubah 1 warga jadi Serigala. Terbaca Pihak Jahat saat diterawang.' },
+  lone:         { name: 'Serigala Tunggal', team: 'solo',   night: 'werewolf', max: 1,  desc: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Pihak Jahat saat diterawang.' },
+  cub:          { name: 'Anak Serigala',   team: 'wolf',    night: 'werewolf', max: 1,  desc: 'Ikut membunuh bersama Serigala. Kalau digantung atau ditembak Polisi, pack murka: malam berikut bunuh 2.' },
+  lycan:        { name: 'Lycan',           team: 'village', night: null,       max: 1,  desc: 'Warga biasa, tapi di mata Peramal selalu terbaca Pihak Baik.' },
+  tanner:       { name: 'Tukang Kulit',    team: 'solo',    night: null,       max: 1,  desc: 'Menang sendirian kalau dikeluarkan lewat voting.' },
+  sheriff:      { name: 'Polisi',          team: 'village', night: null,       max: 1,  desc: 'Bisa menembak kapan saja (2 peluru se-game). Tidak bisa menembak di Ronde 1. Kalau salah menembak Pihak Baik, Polisi ikut mati.' },
+  investigator: { name: 'Penyelidik',      team: 'village', night: 'investigator', max: 1, desc: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar. Rumah Serigala/Alpha/Pembunuh Berantai: tidak ada barang.' },
+  castor:       { name: 'Castor',          team: 'village', night: null,       max: 1,  desc: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Serigala.' },
   pollux:       { name: 'Pollux',          team: 'wolf',    night: null,       max: 1,  desc: 'Saudara jahat Divided Sibling. Tahu siapa Castor. Tidak ikut membunuh.' },
-  mirage:       { name: 'Mirage',          team: 'wolf',    night: 'mirage',   max: 1,  desc: 'Membalik hasil terawangan Seer (Good jadi Bad dan sebaliknya). Tiap 2 malam, max 2x sepanjang game. Tidak ikut membunuh.' },
-  sorcerer:     { name: 'Sorcerer',        team: 'wolf',    night: 'sorcerer', max: 1,  desc: 'Peramal kubu jahat: mencari Seer. Hasilnya hanya "Seer" atau "Non-Seer". Tidak ikut membunuh.' },
-  doppel:       { name: 'Doppelgänger',    team: 'neutral', night: 'doppel',   max: 1,  desc: 'Malam 1 pilih 1 pemain untuk ditiru. Sebelum berubah terbaca Neutral. Kalau target mati, berubah jadi perannya setelah hidup 1 malam lagi.' },
-  serial:       { name: 'Serial Killer',   team: 'neutral', night: 'serial',   max: 1,  desc: 'Bunuh 1 pemain tiap 2 malam (cooldown 1 malam). Kebal serangan Werewolf, tapi BISA diracun Witch. Terbaca Neutral.' },
-  blight:       { name: 'Blight',          team: 'neutral', night: 'blight',   max: 1,  desc: 'Tulari 1 pemain tiap 2 malam. Menang otomatis kalau 90% pemain hidup selain Blight terinfeksi.' },
-  survivor:     { name: 'Survivor',        team: 'neutral', night: null,       max: 1,  desc: 'Punya 2 lapis perisai otomatis saat diserang. Menang bersama Good/Bad selama masih hidup di akhir.' },
+  mirage:       { name: 'Fatamorgana',     team: 'wolf',    night: 'mirage',   max: 1,  desc: 'Aktifkan untuk membalik SEMUA hasil terawangan Peramal malam ini. Tiap 2 malam, tanpa batas pemakaian. Tidak ikut membunuh.' },
+  sorcerer:     { name: 'Penyihir Jahat',  team: 'wolf',    night: 'sorcerer', max: 1,  desc: 'Peramal kubu jahat: mencari Peramal. Hasilnya hanya "Peramal" atau "Bukan Peramal". Tidak ikut membunuh.' },
+  doppel:       { name: 'Peniru',          team: 'neutral', night: 'doppel',   max: 1,  desc: 'Malam 1 pilih 1 pemain untuk ditiru. Sebelum berubah terbaca Netral. Kalau target mati, berubah jadi perannya setelah hidup 1 malam lagi.' },
+  serial:       { name: 'Pembunuh Berantai', team: 'neutral', night: 'serial', max: 1,  desc: 'Bunuh 1 pemain tiap 2 malam (cooldown 1 malam). Kebal serangan Serigala, tapi BISA diracun Penyihir. Terbaca Netral.' },
+  blight:       { name: 'Wabah',           team: 'neutral', night: 'blight',   max: 1,  desc: 'Tulari 1 pemain tiap 2 malam. Menang otomatis kalau 90% pemain hidup selain Wabah terinfeksi.' },
+  survivor:     { name: 'Penyintas',       team: 'neutral', night: null,       max: 1,  desc: 'Punya 2 lapis perisai otomatis saat diserang. Menang bersama Pihak Baik/Pihak Jahat selama masih hidup di akhir.' },
 };
 const WOLF_ROLES = ['werewolf', 'alpha', 'lone', 'cub']; // peran yang ikut memilih korban (voting pack)
 const WOLF_TEAM = Object.keys(ROLES).filter(k => ROLES[k].team === 'wolf');
@@ -80,22 +80,22 @@ function factionOf(room, p) {
   const t = ROLES[p.role].team;
   return t === 'village' ? 'good' : t === 'wolf' ? 'bad' : 'neutral';
 }
-const FACTION_LABEL = { good: 'Good Side', bad: 'Bad Side', neutral: 'Neutral', Mayor: 'Mayor' };
+const FACTION_LABEL = { good: 'Pihak Baik', bad: 'Pihak Jahat', neutral: 'Netral', Mayor: 'Mayor' };
 
 // ---- Event acak tiap malam (8) ----
 const EVENTS = {
-  bulan_purnama: { name: 'Bulan Purnama', desc: 'Werewolf bisa pilih 2 korban malam ini.' },
+  bulan_purnama: { name: 'Bulan Purnama', desc: 'Serigala bisa pilih 2 korban malam ini.' },
   kabut:         { name: 'Kabut Tebal',   desc: 'Voting besok anonim: rekap hanya total suara.' },
-  gerhana:       { name: 'Gerhana Bulan', desc: 'Werewolf dan Peramal tidak beraksi malam ini.' },
+  gerhana:       { name: 'Gerhana Bulan', desc: 'Serigala dan Peramal tidak beraksi malam ini.' },
   anjing:        { name: 'Anjing Desa Menggonggong', desc: 'Tim 1 pemain acak terungkap besok pagi.' },
   badai:         { name: 'Badai Petir',   desc: 'Semua aksi malam gagal malam ini.' },
   wabah:         { name: 'Wabah',         desc: '1 pemain acak tidak bisa voting besok.' },
-  pasar:         { name: 'Pasar Gelap',   desc: 'Witch dapat ramuan ke-3 (tukar nyawa) + 1 revive + 1 racun. Kalau tidak ada Witch, Dokter bisa lindungi 2 pemain.' },
-  sunyi:         { name: 'Malam Sunyi',   desc: 'Werewolf istirahat: tidak ada serangan malam ini.' },
-  darah:         { name: 'Bulan Darah',   desc: 'Hasil terawangan Peramal terbalik malam ini (Good jadi Bad dan sebaliknya).' },
+  pasar:         { name: 'Pasar Gelap',   desc: 'Penyihir dapat ramuan ke-3 (tukar nyawa) + 1 revive + 1 racun. Kalau tidak ada Penyihir, Dokter bisa lindungi 2 pemain.' },
+  sunyi:         { name: 'Malam Sunyi',   desc: 'Serigala istirahat: tidak ada serangan malam ini.' },
+  darah:         { name: 'Bulan Darah',   desc: 'Hasil terawangan Peramal terbalik malam ini (Pihak Baik jadi Pihak Jahat dan sebaliknya).' },
   festival:      { name: 'Festival Desa', desc: 'Besok tidak ada voting: desa berpesta, tidak ada yang dikeluarkan.' },
-  bintang:       { name: 'Malam Bertabur Bintang', desc: 'Peramal dan Sorcerer bisa cek 2 pemain malam ini.' },
-  racun:         { name: 'Kabut Racun',   desc: 'Witch dan Dokter tidak bisa beraksi malam ini.' },
+  bintang:       { name: 'Malam Bertabur Bintang', desc: 'Peramal dan Penyihir Jahat bisa cek 2 pemain malam ini.' },
+  racun:         { name: 'Kabut Racun',   desc: 'Penyihir dan Dokter tidak bisa beraksi malam ini.' },
   gempa:         { name: 'Gempa Bumi',    desc: '2 pemain acak tidak bisa voting besok.' },
 };
 // ---- Naskah Narator: dibacakan tiap fase (WA / Discord call) ----
@@ -105,22 +105,26 @@ const NARRATION = {
   reveal: 'Peran sudah dibagikan. Hafalkan peranmu, jangan sampai ketahuan tetanggamu.',
   event: 'Malam ini ada event spesial. Narator memilih event malam ini.',
   night_cupid: 'Malam telah tiba. Cupid, bangunlah dan jodohkan dua hati dalam gelap.',
-  night_werewolf: 'Malam telah tiba, para Werewolf bangunlah dan pilih mangsamu. Voting pack — suara terbanyak yang menang.',
-  night_alpha: 'Serigala Alpha mengintai dalam gelap. Sekali sepanjang game, dia bisa mengubah seorang warga.',
-  night_witch: 'Witch meracik ramuannya dalam diam. Ramuan bangkit untuk yang mati, racun untuk membunuh.',
-  night_seer: 'Peramal menerawang dalam gelap. Satu nama dibisikkan — kubunya Good, Bad, atau Neutral?',
+  night_werewolf: 'Malam telah tiba, para Serigala bangunlah dan pilih mangsamu. Voting pack — suara terbanyak yang menang.',
+  night_alpha: 'Alpha mengintai dalam gelap. Sekali sepanjang game, dia bisa mengubah seorang warga.',
+  night_witch: 'Penyihir meracik ramuannya dalam diam. Ramuan bangkit untuk yang mati, racun untuk membunuh.',
+  night_seer: 'Peramal menerawang dalam gelap. Satu nama dibisikkan — kubunya Pihak Baik, Pihak Jahat, atau Netral?',
   night_doctor: 'Dokter menerima bisikan daftar korban malam ini. Satu nama bisa dia selamatkan.',
-  night_guardian: 'Guardian berjaga malam ini. Satu nyawa bisa dia lindungi dari serangan.',
-  night_doppel: 'Malam pertama. Doppelgänger memilih seseorang untuk ditiru dalam gelap.',
-  night_lover: 'Malam pertama. Lover memilih seseorang untuk dijadikan pasangan.',
-  night_mirage: 'Mirage mengacaukan kabut malam — hasil terawangan bisa terbalik.',
-  night_sorcerer: 'Sorcerer mencari dalam gelap — siapa di antara kalian yang Peramal?',
-  night_investigator: 'Investigator mengunjungi sebuah rumah malam ini, mencari petunjuk.',
-  night_serial: 'Seseorang bergerak dalam gelap… Serial Killer memilih mangsanya.',
-  night_blight: 'Blight menyebarkan wabah dalam diam — satu lagi terinfeksi malam ini.',
+  night_guardian: 'Penjaga berjaga malam ini. Satu nyawa bisa dia lindungi dari serangan.',
+  night_doppel: 'Malam pertama. Peniru memilih seseorang untuk ditiru dalam gelap.',
+  night_lover: 'Malam pertama. Kekasih memilih seseorang untuk dijadikan pasangan.',
+  // Fatamorgana itu RAHASIA: naskah ini dibacakan Narator ke semua pemain,
+  // jadi TIDAK BOLEH menyebut Fatamorgana — pemain tidak boleh tahu apakah
+  // skillnya dipakai malam ini atau tidak. Hanya History Narator yang
+  // mencatat apakah Fatamorgana mengaktifkan pembalikan.
+  night_mirage: 'Malam terasa aneh… sesuatu bergerak dalam gelap.',
+  night_sorcerer: 'Penyihir Jahat mencari dalam gelap — siapa di antara kalian yang Peramal?',
+  night_investigator: 'Penyelidik mengunjungi sebuah rumah malam ini, mencari petunjuk.',
+  night_serial: 'Seseorang bergerak dalam gelap… Pembunuh Berantai memilih mangsanya.',
+  night_blight: 'Wabah merayap dalam diam — satu lagi terinfeksi malam ini.',
   morning: 'Fajar menyingsing… ada yang tidak bangun pagi ini. Desa berkumpul dan mendengarkan kabar semalam.',
   discussion: 'Siang hari. Desa berdiskusi — siapa yang mencurigakan semalam? Bicaralah sebelum voting.',
-  voting: 'Waktunya voting. Tunjuk siapa yang kalian curigai sebagai Werewolf — atau abstain kalau ragu.',
+  voting: 'Waktunya voting. Tunjuk siapa yang kalian curigai sebagai Serigala — atau abstain kalau ragu.',
   tally: 'Suara sedang dihitung. Siapa yang akan dikeluarkan desa hari ini?',
   ended: 'Game selesai. Narator mengumumkan pemenangnya.',
 };
@@ -202,8 +206,8 @@ function presetCounts(preset, n) {
   // Jaga minimal 2 Warga: pangkas peran paling tidak penting dulu.
   const specials = Object.entries(c).reduce((a, [, v]) => a + (v || 0), 0);
   if (n - specials < 2) {
-    // Pangkas peran utilitas desa dulu (Mason, Sheriff, …) supaya peran
-    // eksotis khas tiap preset (Lone, Cub, Mirage, Blight, Doppel, …)
+    // Pangkas peran utilitas desa dulu (Tukang Batu, Polisi, …) supaya peran
+    // eksotis khas tiap preset (Serigala Tunggal, Anak Serigala, Fatamorgana, Wabah, Peniru, …)
     // tetap ada walau pemain 40 — Warga minimal 2 selalu dijaga.
     const trim = ['mason', 'sheriff', 'apprentice', 'guardian', 'mayor', 'cupid', 'hunter', 'tanner', 'lycan', 'traitor', 'witch', 'investigator', 'survivor', 'lover', 'doppel', 'blight', 'sorcerer', 'mirage', 'cub', 'lone', 'serial'];
     let over = specials - (n - 2);
@@ -211,7 +215,7 @@ function presetCounts(preset, n) {
   }
   return c;
 }
-const DEFAULT_TIMERS = { werewolf: 30, seer: 20, doctor: 20, witch: 20, voting: 30, discussion: 120 };
+const DEFAULT_TIMERS = { doppel: 20, cupid: 20, lover: 20, werewolf: 30, alpha: 20, mirage: 20, sorcerer: 20, seer: 20, investigator: 20, serial: 20, doctor: 20, guardian: 20, witch: 20, blight: 20, voting: 30, discussion: 120 };
 const TIMER_MIN = 5, TIMER_MAX = 60; // voting & aksi malam: 5 detik - 1 menit
 const DISCUSS_MIN = 60, DISCUSS_MAX = 180;
 
@@ -258,7 +262,7 @@ function narrScriptFor(room) {
 // bukan pemain: tidak masuk daftar players, tidak bisa vote / beraksi.
 function stateFor(room, me, narr) {
   const isNarr = !!narr;
-  const canSeeWolf = isNarr || (isWolfTeam(me) && me.role !== 'traitor'); // Traitor hanya tahu 1 Werewolf (nerf 2026-12-06), jadi tidak lihat tally pack.
+  const canSeeWolf = isNarr || (isWolfTeam(me) && me.role !== 'traitor'); // Pengkhianat hanya tahu 1 Serigala (nerf 2026-12-06), jadi tidak lihat tally pack.
   return {
     type: 'state', code: room.code, phase: room.phase, round: room.round,
     event: room.event, eventName: room.event ? EVENTS[room.event].name : null,
@@ -267,7 +271,7 @@ function stateFor(room, me, narr) {
     narrScript: narrScriptFor(room),
     players: [...room.players.values()].map(publicPlayer),
     me: isNarr ? { id: narr.id, name: narr.name, role: null, roleName: 'Narator', roleDesc: 'Pengendali game — klik Lanjut, pilih event, dan bacakan naskah.', alive: true, isHost: true, isNarrator: true, lovers: [], masons: [], wolves: [], witchPotions: null }
-      : me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, isNarrator: false, lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || isWolfTeam(me) ? (room.round === 1 ? [] : me.role === 'traitor' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).slice(0, 1).map(x => ({ id: x.id, name: x.name, role: x.role })) : alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role }))) : [], witchPotions: me.role === 'witch' ? me.potions : null,
+      : me ? { id: me.id, name: me.name, role: me.role, roleName: me.role ? ROLES[me.role].name : null, roleDesc: me.role ? ROLES[me.role].desc : null, alive: me.alive, isHost: !!me.isHost, isNarrator: false, voted: !!(room.votes && room.votes[me.id]), lovers: me.loverId ? [me.loverId] : [], masons: me.role === 'mason' ? alivePlayers(room).filter(x => x.role === 'mason' && x.id !== me.id).map(x => x.name) : [], wolves: (me.role && WOLF_ROLES.includes(me.role)) || isWolfTeam(me) ? (room.round === 1 ? [] : me.role === 'traitor' ? alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).slice(0, 1).map(x => ({ id: x.id, name: x.name, role: x.role })) : alivePlayers(room).filter(x => WOLF_ROLES.includes(x.role)).map(x => ({ id: x.id, name: x.name, role: x.role }))) : [], witchPotions: me.role === 'witch' ? me.potions : null,
         // Info privat per peran (hanya pemiliknya yang menerima field ini):
         guardianMayor: me.role === 'guardian' ? ((alivePlayers(room).find(x => x.role === 'mayor') || {}).name || null) : null,
         sibling: (me.role === 'castor' || me.role === 'pollux') && me.siblingId ? pname(room, me.siblingId) : null,
@@ -329,10 +333,20 @@ function sanitizeSettings(s) {
   s = s || {};
   const t = { ...DEFAULT_TIMERS, ...(s.timers || {}) };
   const timers = {
+    doppel: clamp(t.doppel, TIMER_MIN, TIMER_MAX),
+    cupid: clamp(t.cupid, TIMER_MIN, TIMER_MAX),
+    lover: clamp(t.lover, TIMER_MIN, TIMER_MAX),
     werewolf: clamp(t.werewolf, TIMER_MIN, TIMER_MAX),
+    alpha: clamp(t.alpha, TIMER_MIN, TIMER_MAX),
+    mirage: clamp(t.mirage, TIMER_MIN, TIMER_MAX),
+    sorcerer: clamp(t.sorcerer, TIMER_MIN, TIMER_MAX),
     seer: clamp(t.seer, TIMER_MIN, TIMER_MAX),
+    investigator: clamp(t.investigator, TIMER_MIN, TIMER_MAX),
+    serial: clamp(t.serial, TIMER_MIN, TIMER_MAX),
     doctor: clamp(t.doctor, TIMER_MIN, TIMER_MAX),
+    guardian: clamp(t.guardian, TIMER_MIN, TIMER_MAX),
     witch: clamp(t.witch, TIMER_MIN, TIMER_MAX),
+    blight: clamp(t.blight, TIMER_MIN, TIMER_MAX),
     voting: clamp(t.voting, TIMER_MIN, TIMER_MAX),
     discussion: clamp(t.discussion, DISCUSS_MIN, DISCUSS_MAX),
   };
@@ -412,7 +426,7 @@ function startGame(room) {
     const total = Object.values(counts).reduce((a, b) => a + (b || 0), 0);
     const n = room.players.size;
     if (total !== n) return { error: `Total peran (${total}) belum sama dengan jumlah pemain (${n}).` };
-    if ((counts.werewolf || 0) < 1) return { error: 'Minimal 1 Werewolf.' };
+    if ((counts.werewolf || 0) < 1) return { error: 'Minimal 1 Serigala.' };
     const villagers = counts.villager != null ? counts.villager : n - Object.entries(counts).filter(([k]) => k !== 'villager').reduce((a, [, v]) => a + (v || 0), 0);
     if (villagers < 2) return { error: 'Minimal 2 Warga.' };
   }
@@ -424,7 +438,7 @@ function startGame(room) {
     p.bullets = p.role === 'sheriff' ? 2 : 0;
     p.shields = p.role === 'survivor' ? 2 : 0;
     p.copied = false; p.copiedRole = null; p.copyTargetId = null; p.siblingId = null;
-    p.mirageLastRound = 0; p.skLastRound = 0; p.infected = false; p.blightLastRound = 0; p.doctorLastRound = 0; p.mirageUses = 0; p.guardianLastTarget = null; p.deathRound = null; p.pendingCopy = null;
+    p.mirageLastRound = 0; p.skLastRound = 0; p.infected = false; p.blightLastRound = 0; p.doctorLastRound = 0; p.guardianLastTarget = null; p.deathRound = null; p.pendingCopy = null;
   });
   // Divided Sibling: Castor & Pollux saling tahu.
   const castor = players.find(p => p.role === 'castor');
@@ -434,8 +448,8 @@ function startGame(room) {
   room.mayorName = mayorP ? mayorP.name : null;
   room.infected = new Set(); room.enraged = false; room.cubDiedTonight = false; room.pendingOut = null; room.quakeIds = null; room.doctorSaveMax = 1; room.mayorVetoUsed = false; room.pendingLovers = null;
   room.round = 1; room.winner = null; room.winText = null; room.log = []; room.history = []; room.chat = []; room.wolfChat = [];
-  log(room, `Game dimulai. ${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Werewolf.`);
-  addHistory(room, 'game', 'Game dimulai', `${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Werewolf.`, `Game dimulai — ${players.length} pemain berkumpul di desa, ${roles.filter(r => WOLF_ROLES.includes(r)).length} di antaranya adalah Werewolf.`);
+  log(room, `Game dimulai. ${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Serigala.`);
+  addHistory(room, 'game', 'Game dimulai', `${players.length} pemain, ${roles.filter(r => WOLF_ROLES.includes(r)).length} Serigala.`, `Game dimulai — ${players.length} pemain berkumpul di desa, ${roles.filter(r => WOLF_ROLES.includes(r)).length} di antaranya adalah Serigala.`);
   // Peran dibagikan, tapi Ronde 1 BELUM mulai: fase 'reveal'. Tiap pemain
   // membalik kartunya sendiri di Room (server hanya mengirim peranmu
   // sendiri lewat stateFor), lalu host menekan Main (begin_play).
@@ -491,7 +505,7 @@ function startNight(room, first) {
     if (a && b && a.alive && b.alive) { a.loverId = b.id; b.loverId = a.id; addHistory(room, 'cupid', 'Ikatan kekasih aktif', `${a.name} & ${b.name} kini resmi sepasang kekasih.`, `${a.name} dan ${b.name} kini terikat — kalau salah satu mati, yang lain ikut mati.`); }
     room.pendingLovers = null;
   }
-  room.phase = 'night'; room.night = { victims: [], wolfChoice: null, seerChoice: null, seerResult: null, doctorChoice: [], doctorSave: [], doctorVictims: [], guardianChoice: null, witchRevive: null, witchSacrifice: null, witchPoison: null, alphaChoice: null, cupidChoice: [], loverChoice: [], doppelChoice: null, mirageTarget: null, sorcererChoice: null, sorcererResult: null, investigatorChoice: null, serialChoice: [], blightInfect: null, wolfVotes: {}, wolfResolved: false };
+  room.phase = 'night'; room.night = { victims: [], wolfChoice: null, seerChoice: null, seerResult: null, doctorChoice: [], doctorSave: [], doctorVictims: [], guardianChoice: null, witchRevive: null, witchSacrifice: null, witchPoison: null, alphaChoice: null, cupidChoice: [], loverChoice: [], doppelChoice: null, mirageActive: false, sorcererChoice: null, sorcererResult: null, investigatorChoice: null, serialChoice: [], blightInfect: null, wolfVotes: {}, wolfResolved: false };
   room.morning = null; room.votes = {}; room.voteTotals = null;
   room._nightFirst = !!first;
   // Mode Narator + event manual (ronde > 1): Narator memilih event dulu.
@@ -510,9 +524,9 @@ function proceedNightSteps(room, first) {
   // Urutan langkah malam: doppel/cupid/lover (Malam 1 saja) -> werewolf
   // -> alpha -> mirage -> sorcerer -> seer -> investigator -> serial
   // -> doctor -> guardian -> witch -> blight.
-  // Badai Petir: semua aksi gagal. Gerhana: Werewolf & Peramal tidak
-  // beraksi. Malam Sunyi: Werewolf & Serial Killer istirahat.
-  // Kabut Racun: Witch & Dokter tidak beraksi.
+  // Badai Petir: semua aksi gagal. Gerhana: Serigala & Peramal tidak
+  // beraksi. Malam Sunyi: Serigala & Pembunuh Berantai istirahat.
+  // Kabut Racun: Penyihir & Dokter tidak beraksi.
   const alive = alivePlayers(room);
   const blocked = room.event === 'badai';
   const steps = [];
@@ -521,7 +535,7 @@ function proceedNightSteps(room, first) {
   if (first && alive.some(p => p.role === 'lover')) steps.push('lover');
   if (!blocked && room.event !== 'sunyi' && alive.some(p => WOLF_ROLES.includes(p.role))) steps.push('werewolf');
   if (!blocked && room.event !== 'sunyi' && room.round >= 2 && alive.some(p => p.role === 'alpha' && !p.alphaUsed)) steps.push('alpha'); // Alpha baru aktif Malam 2 (nerf 2026-12-06)
-  if (!blocked && alive.some(p => p.role === 'mirage' && (p.mirageUses || 0) < 2 && (room.round - (p.mirageLastRound || 0) >= 2 || !p.mirageLastRound))) steps.push('mirage'); // Mirage max 2x se-game (nerf 2026-12-06)
+  if (!blocked && alive.some(p => p.role === 'mirage' && (room.round - (p.mirageLastRound || 0) >= 2 || !p.mirageLastRound))) steps.push('mirage'); // Fatamorgana: tiap 2 malam, TANPA batas pemakaian (koreksi user 2026-12-06 — max 2x dihapus)
   if (!blocked && alive.some(p => p.role === 'sorcerer')) steps.push('sorcerer');
   if (!blocked && room.event !== 'gerhana' && alive.some(p => p.role === 'seer')) steps.push('seer');
   if (!blocked && alive.some(p => p.role === 'investigator')) steps.push('investigator');
@@ -538,7 +552,7 @@ function runNightStep(room) {
   const step = room.nightSteps[room.nightStepIndex];
   if (!step) { resolveNight(room); return; }
   room.nightStep = step;
-  // Dokter menerima daftar korban malam itu (WW + Serial Killer) —
+  // Dokter menerima daftar korban malam itu (Serigala + Pembunuh Berantai) —
   // dihitung dari pilihan yang sudah masuk sebelum langkah Dokter.
   if (step === 'doctor' && room.night) {
     const ids = [...(room.night.wolfChoice || []), ...(room.night.serialChoice || [])];
@@ -546,22 +560,22 @@ function runNightStep(room) {
     room.night.doctorChoice = room.night.doctorVictims;
   }
   const t = room.settings.timers;
-  const secs = step === 'werewolf' ? t.werewolf : step === 'seer' ? t.seer : step === 'doctor' ? t.doctor : step === 'witch' ? t.witch : step === 'serial' ? t.werewolf : 30;
+  const secs = step === 'alpha' ? t.werewolf : (t[step] || 30);
   setTimer(room, secs, `Malam: ${ROLES[step] ? ROLES[step].name : step}`, () => advanceNightStep(room));
   pushState(room);
 }
 // Dipakai saat timer langkah malam habis DAN saat Narator menekan Lanjut
-// di tengah langkah: langkah Werewolf menally vote dulu sebelum lanjut.
+// di tengah langkah: langkah Serigala menally vote dulu sebelum lanjut.
 function advanceNightStep(room) {
-  // Langkah Werewolf menally vote dulu sebelum lanjut (mayoritas menang,
+  // Langkah Serigala menally vote dulu sebelum lanjut (mayoritas menang,
   // seri diundi acak di tallyWolfVotes) — lalu lanjut ke langkah berikut.
   if (room.nightStep === 'werewolf' && room.night && !room.night.wolfResolved) tallyWolfVotes(room);
   nextNightStep(room);
 }
 function nextNightStep(room) { room.nightStepIndex++; runNightStep(room); }
 
-// ---- Voting pack Werewolf (mayoritas) ----
-// Tiap serigala hidup (Werewolf, Alpha, Lone Wolf — Minion TIDAK ikut)
+// ---- Voting pack Serigala (mayoritas) ----
+// Tiap serigala hidup (Serigala, Alpha, Serigala Tunggal — Pengkhianat TIDAK ikut)
 // memberi 1 vote (atau 2 saat Bulan Purnama). Suara terbanyak menang.
 // Seri = DIUNDI ACAK di antara yang seri — Narator TIDAK memutuskan
 // siapa yang dimakan (permintaan user 2026-12-05).
@@ -575,7 +589,7 @@ function tallyWolfVotes(room) {
   // Detail vote per serigala (hanya Narator + pack yang melihatnya).
   const voteDetail = Object.entries(n.wolfVotes || {}).map(([voter, ids]) => `${pname(room, voter)} → ${ids.map(id => pname(room, id)).join(', ') || 'lewati'}`).join(' • ');
   const tallyDetail = entries.map(([id, c]) => `${pname(room, id)} ${c}`).join(' • ');
-  if (!entries.length) { n.wolfChoice = []; n.wolfResolved = true; log(room, 'Pack Werewolf tidak memilih korban malam ini.'); addHistory(room, 'wolf', 'Vote Werewolf', 'Pack tidak memilih korban malam ini.', 'Para serigala tidak memilih mangsa malam ini.'); return 'done'; }
+  if (!entries.length) { n.wolfChoice = []; n.wolfResolved = true; log(room, 'Pack Serigala tidak memilih korban malam ini.'); addHistory(room, 'wolf', 'Vote Serigala', 'Pack tidak memilih korban malam ini.', 'Para serigala tidak memilih mangsa malam ini.'); return 'done'; }
   const top = entries[0][1];
   const tiedTop = entries.filter(([, c]) => c === top).map(([id]) => id);
   // Seri di posisi pemenang — DIUNDI ACAK di antara yang seri.
@@ -584,8 +598,8 @@ function tallyWolfVotes(room) {
     n.wolfChoice = [picked]; n.wolfResolved = true;
     const tiedNames = tiedTop.map(id => { const pl = room.players.get(id); return pl ? pl.name : id; }).join(', ');
     const pickedName = (room.players.get(picked) || {}).name || picked;
-    log(room, `Vote Werewolf seri (${top} suara) antara ${tiedNames} — diundi, yang dimakan: ${pickedName}.`);
-    addHistory(room, 'wolf', 'Vote Werewolf seri', `${voteDetail} — Tally: ${tallyDetail} — seri, diundi, yang dimakan: ${pickedName}.`, `Vote pack seri antara ${tiedNames} — diundi, ${pickedName} yang dimakan.`);
+    log(room, `Vote Serigala seri (${top} suara) antara ${tiedNames} — diundi, yang dimakan: ${pickedName}.`);
+    addHistory(room, 'wolf', 'Vote Serigala seri', `${voteDetail} — Tally: ${tallyDetail} — seri, diundi, yang dimakan: ${pickedName}.`, `Vote pack seri antara ${tiedNames} — diundi, ${pickedName} yang dimakan.`);
     return 'done';
   }
   if (need === 2) {
@@ -599,7 +613,7 @@ function tallyWolfVotes(room) {
         winners.push(picked);
         const tiedNames = tiedSecond.map(id => { const pl = room.players.get(id); return pl ? pl.name : id; }).join(', ');
         const pickedName = (room.players.get(picked) || {}).name || picked;
-        log(room, `Vote Werewolf seri untuk korban kedua (${second} suara) antara ${tiedNames} — diundi, korban kedua: ${pickedName}.`);
+        log(room, `Vote Serigala seri untuk korban kedua (${second} suara) antara ${tiedNames} — diundi, korban kedua: ${pickedName}.`);
       } else winners.push(entries[1][0]);
     }
     n.wolfChoice = winners; n.wolfResolved = true;
@@ -608,8 +622,8 @@ function tallyWolfVotes(room) {
     n.wolfResolved = true;
   }
   const names = n.wolfChoice.map(id => { const p = room.players.get(id); return p ? p.name : id; }).join(', ');
-  log(room, `Pack Werewolf memilih ${names} (${top} suara).`);
-  addHistory(room, 'wolf', 'Vote Werewolf', `${voteDetail} — Tally: ${tallyDetail} — korban: ${names}.`, `Para serigala sepakat memangsa ${names}.`);
+  log(room, `Pack Serigala memilih ${names} (${top} suara).`);
+  addHistory(room, 'wolf', 'Vote Serigala', `${voteDetail} — Tally: ${tallyDetail} — korban: ${names}.`, `Para serigala sepakat memangsa ${names}.`);
   return 'done';
 }
 function nightAction(room, player, data) {
@@ -648,7 +662,7 @@ function nightAction(room, player, data) {
   if (step === 'doppel' && player.role === 'doppel') {
     if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
     n.doppelChoice = target.id; player.copyTargetId = target.id;
-    addHistory(room, 'doppel', 'Doppelgänger memilih target', `${player.name} memilih meniru ${target.name}. Kalau ${target.name} mati, ${player.name} mengambil alih peran & kubunya.`, `Doppelgänger diam-diam memilih ${target.name} untuk ditiru.`);
+    addHistory(room, 'doppel', 'Peniru memilih target', `${player.name} memilih meniru ${target.name}. Kalau ${target.name} mati, ${player.name} mengambil alih peran & kubunya.`, `Peniru diam-diam memilih ${target.name} untuk ditiru.`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'cupid' && player.role === 'cupid' && Array.isArray(data.targetIds) && data.targetIds.length === 2) {
@@ -660,7 +674,7 @@ function nightAction(room, player, data) {
   if (step === 'lover' && player.role === 'lover') {
     if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
     n.loverChoice = [player.id, target.id];
-    addHistory(room, 'lover', 'Lover memilih pasangan', `${player.name} memilih ${target.name} sebagai pasangan. Kalau salah satu mati, yang lain ikut mati.`, `${player.name} memilih ${target.name} sebagai pasangan hidupnya.`);
+    addHistory(room, 'lover', 'Kekasih memilih pasangan', `${player.name} memilih ${target.name} sebagai pasangan. Kalau salah satu mati, yang lain ikut mati.`, `${player.name} memilih ${target.name} sebagai pasangan hidupnya.`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'werewolf' && WOLF_ROLES.includes(player.role)) {
@@ -669,7 +683,7 @@ function nightAction(room, player, data) {
     for (const id of ids) {
       const t = room.players.get(id);
       if (!t || !t.alive) return { error: 'Target tidak valid.' };
-      if (ROLES[t.role].team === 'wolf') return { error: 'Tidak bisa menyerang sesama tim Werewolf.' };
+      if (ROLES[t.role].team === 'wolf') return { error: 'Tidak bisa menyerang sesama tim Serigala.' };
     }
     if (!ids.length) return { error: 'Pilih target dulu.' };
     n.wolfVotes[player.id] = ids;
@@ -683,24 +697,29 @@ function nightAction(room, player, data) {
   }
   if (step === 'alpha' && player.role === 'alpha') {
     if (room.round < 2) return { error: 'Alpha baru bisa mengubah mulai Malam 2.' };
-    if (target && target.alive && ROLES[target.role].team === 'village') { n.alphaChoice = target.id; player.alphaUsed = true; addHistory(room, 'alpha', 'Alpha mengubah warga', `${target.name} diubah jadi Werewolf.`, `Serigala Alpha mengubah ${target.name} menjadi Werewolf dalam gelap.`); }
+    if (target && target.alive && ROLES[target.role].team === 'village') { n.alphaChoice = target.id; player.alphaUsed = true; addHistory(room, 'alpha', 'Alpha mengubah warga', `${target.name} diubah jadi Serigala.`, `Alpha mengubah ${target.name} menjadi Serigala dalam gelap.`); }
     nextNightStep(room); return { ok: true };
   }
+  // Fatamorgana GLOBAL, tanpa batas pemakaian (koreksi user 2026-12-06):
+  // TIDAK pilih target. data.activate = balik SEMUA hasil terawangan
+  // Peramal malam ini; skip (atau timer habis) = Peramal membaca normal.
+  // Cooldown tetap: hanya tiap 2 malam. Pemain lain TIDAK tahu apakah
+  // Fatamorgana memakai skillnya — hanya History Narator yang mencatat.
   if (step === 'mirage' && player.role === 'mirage') {
-    if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
-    if ((player.mirageUses || 0) >= 2) return { error: 'Mirage sudah dipakai 2x — habis.' };
-    n.mirageTarget = target.id; player.mirageLastRound = room.round; player.mirageUses = (player.mirageUses || 0) + 1;
-    addHistory(room, 'mirage', 'Mirage mengacaukan', `Mirage membalik hasil terawangan ${target.name} malam ini.`, `Mirage membalik cermin — terawangan ${target.name} malam ini terbalik.`);
+    if (data && data.activate) {
+      n.mirageActive = true; player.mirageLastRound = room.round;
+      addHistory(room, 'mirage', 'Fatamorgana mengaktifkan pembalikan', 'Fatamorgana membalik SEMUA hasil terawangan Peramal malam ini.', 'Fatamorgana membalik cermin malam — semua terawangan Peramal malam ini terbalik.');
+    }
     nextNightStep(room); return { ok: true };
   }
   if (step === 'sorcerer' && player.role === 'sorcerer') {
     if (!target || !target.alive) return { error: 'Target tidak valid.' };
     n.sorcererChoice = target.id;
     // Peran SAAT INI: Apseer yang belum naik pangkat (role 'apprentice')
-    // = Non-Seer; yang sudah jadi Peramal (role 'seer') = Seer.
+    // = Bukan Peramal; yang sudah jadi Peramal (role 'seer') = Peramal.
     const isSeer = target.role === 'seer';
     send(player.ws, { type: 'sorcerer_result', result: { id: target.id, name: target.name, isSeer } });
-    addHistory(room, 'sorcerer', 'Sorcerer mencari Seer', `${target.name} — ${isSeer ? 'Seer!' : 'bukan Seer'}.`, `Sorcerer memeriksa ${target.name} — ${isSeer ? 'dia Seer!' : 'bukan dia Seer-nya.'}`);
+    addHistory(room, 'sorcerer', 'Penyihir Jahat mencari Peramal', `${target.name} — ${isSeer ? 'Peramal!' : 'bukan Peramal'}.`, `Penyihir Jahat memeriksa ${target.name} — ${isSeer ? 'dia Peramal!' : 'bukan dia Peramal-nya.'}`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'seer' && player.role === 'seer') {
@@ -712,8 +731,8 @@ function nightAction(room, player, data) {
       const t = room.players.get(id);
       if (!t || !t.alive) return { error: 'Target tidak valid.' };
       let f = factionOf(room, t);
-      // Mirage membalik hasil targetnya; Bulan Darah membalik semua.
-      const flip = (n.mirageTarget === t.id) || (room.event === 'darah');
+      // Fatamorgana membalik SEMUA hasil malam ini; Bulan Darah membalik semua.
+      const flip = !!n.mirageActive || (room.event === 'darah');
       if (flip && (f === 'good' || f === 'bad')) f = f === 'good' ? 'bad' : 'good';
       results.push({ id: t.id, name: t.name, faction: f, isWolf: f === 'bad', isMayor: f === 'Mayor' });
     }
@@ -728,14 +747,14 @@ function nightAction(room, player, data) {
     n.investigatorChoice = target.id;
     let clue;
     if (target.role === 'werewolf' || target.role === 'alpha' || target.role === 'serial') clue = 'tidak menemukan apa-apa';
-    else { const f = factionOf(room, target); clue = f === 'good' ? '🕯️ Lilin desa — pemilik rumah dari kubu Good Side' : f === 'bad' ? '🗡️ Belati hitam — pemilik rumah dari kubu Bad Side' : '🎭 Topeng — pemilik rumah dari kubu Neutral'; }
+    else { const f = factionOf(room, target); clue = f === 'good' ? '🕯️ Lilin desa — pemilik rumah dari kubu Pihak Baik' : f === 'bad' ? '🗡️ Belati hitam — pemilik rumah dari kubu Pihak Jahat' : '🎭 Topeng — pemilik rumah dari kubu Netral'; }
     send(player.ws, { type: 'investigator_result', result: { id: target.id, name: target.name, clue } });
-    addHistory(room, 'investigator', 'Investigator mengunjungi rumah', `${target.name}: ${clue}.`, `Investigator mengunjungi rumah ${target.name} — ${clue}.`);
+    addHistory(room, 'investigator', 'Penyelidik mengunjungi rumah', `${target.name}: ${clue}.`, `Penyelidik mengunjungi rumah ${target.name} — ${clue}.`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'serial' && player.role === 'serial') {
     const villageAlive = alivePlayers(room).filter(p => ROLES[p.role].team === 'village').length;
-    const need = 1; // Final Rampage dihapus (nerf 2026-12-06): Serial Killer selalu bunuh 1.
+    const need = 1; // Final Rampage dihapus (nerf 2026-12-06): Pembunuh Berantai selalu bunuh 1.
     const ids = (data.targetIds || (target ? [target.id] : [])).slice(0, need);
     for (const id of ids) {
       const t = room.players.get(id);
@@ -743,7 +762,7 @@ function nightAction(room, player, data) {
     }
     if (!ids.length) return { error: 'Pilih target dulu.' };
     n.serialChoice = ids; player.skLastRound = room.round;
-    addHistory(room, 'serial', 'Serial Killer membunuh', `Serial Killer membunuh ${ids.map(id => pname(room, id)).join(' dan ')}.${need === 2 ? ' (Final Rampage)' : ''}`, `Serial Killer bergerak dalam gelap — ${ids.map(id => pname(room, id)).join(' dan ')} jadi mangsa.`);
+    addHistory(room, 'serial', 'Pembunuh Berantai membunuh', `Pembunuh Berantai membunuh ${ids.map(id => pname(room, id)).join(' dan ')}.${need === 2 ? ' (Final Rampage)' : ''}`, `Pembunuh Berantai bergerak dalam gelap — ${ids.map(id => pname(room, id)).join(' dan ')} jadi mangsa.`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'doctor' && player.role === 'doctor') {
@@ -759,9 +778,9 @@ function nightAction(room, player, data) {
   }
   if (step === 'guardian' && player.role === 'guardian') {
     if (!target || !target.alive) return { error: 'Target tidak valid.' };
-    if (player.guardianLastTarget === target.id) return { error: 'Guardian tidak boleh melindungi pemain yang sama 2 malam berturut-turut.' };
+    if (player.guardianLastTarget === target.id) return { error: 'Penjaga tidak boleh melindungi pemain yang sama 2 malam berturut-turut.' };
     n.guardianChoice = target.id; player.guardianLastTarget = target.id;
-    addHistory(room, 'guardian', 'Guardian melindungi', `Guardian melindungi ${target.name} malam ini.`, `Guardian berjaga di depan rumah ${target.name} malam ini.`);
+    addHistory(room, 'guardian', 'Penjaga melindungi', `Penjaga melindungi ${target.name} malam ini.`, `Penjaga berjaga di depan rumah ${target.name} malam ini.`);
     nextNightStep(room); return { ok: true };
   }
   if (step === 'witch' && player.role === 'witch') {
@@ -770,12 +789,12 @@ function nightAction(room, player, data) {
     const poisonId = data.poisonId || null;
     const sacrificeId = data.sacrificeId || null;
     // Nerf 2026-12-06: revive dan racun TIDAK boleh dipakai di malam yang sama.
-    if ((reviveId || sacrificeId) && poisonId) return { error: 'Witch hanya boleh memakai 1 ramuan per malam (bangkit ATAU racun).' };
+    if ((reviveId || sacrificeId) && poisonId) return { error: 'Penyihir hanya boleh memakai 1 ramuan per malam (bangkit ATAU racun).' };
     const checkReviveTarget = id => {
       const t = room.players.get(id);
       if (!t || t.alive) return { error: 'Pilih pemain yang sudah mati untuk dibangkitkan.' };
-      if (t.role === 'seer') return { error: 'Witch tidak bisa membangkitkan Peramal.' };
-      if ((room.round - (t.deathRound == null ? room.round : t.deathRound)) > 3) return { error: 'Witch hanya bisa membangkitkan pemain yang mati max 3 ronde lalu.' };
+      if (t.role === 'seer') return { error: 'Penyihir tidak bisa membangkitkan Peramal.' };
+      if ((room.round - (t.deathRound == null ? room.round : t.deathRound)) > 3) return { error: 'Penyihir hanya bisa membangkitkan pemain yang mati max 3 ronde lalu.' };
       return { t };
     };
     if (reviveId) {
@@ -786,16 +805,16 @@ function nightAction(room, player, data) {
     if (sacrificeId) {
       if (player.potions.sacrifice <= 0) return { error: 'Ramuan tukar nyawa sudah habis.' };
       const r = checkReviveTarget(sacrificeId); if (r.error) return r;
-      n.witchSacrifice = r.t.id; player.potions.sacrifice--; wd.push(`Tukar nyawa: ${r.t.name} bangkit, Witch mati`);
+      n.witchSacrifice = r.t.id; player.potions.sacrifice--; wd.push(`Tukar nyawa: ${r.t.name} bangkit, Penyihir mati`);
     }
     if (poisonId && player.potions.poison > 0) { const t = room.players.get(poisonId); if (t && t.alive && t.id !== player.id) { n.witchPoison = t.id; player.potions.poison--; wd.push(`Racun ke ${t.name}`); } }
-    addHistory(room, 'witch', 'Witch meracik ramuan', wd.length ? wd.join(' • ') + ` (sisa: revive ${player.potions.revive}×, racun ${player.potions.poison}×, tukar nyawa ${player.potions.sacrifice}×).` : 'Witch tidak memakai ramuan malam ini.', n.witchPoison ? `Witch meracuni ${pname(room, n.witchPoison)} dalam diam.` : (n.witchRevive || n.witchSacrifice ? `Witch membangkitkan ${pname(room, n.witchRevive || n.witchSacrifice)} dari kematian.` : 'Witch diam saja malam ini.'));
+    addHistory(room, 'witch', 'Penyihir meracik ramuan', wd.length ? wd.join(' • ') + ` (sisa: revive ${player.potions.revive}×, racun ${player.potions.poison}×, tukar nyawa ${player.potions.sacrifice}×).` : 'Penyihir tidak memakai ramuan malam ini.', n.witchPoison ? `Penyihir meracuni ${pname(room, n.witchPoison)} dalam diam.` : (n.witchRevive || n.witchSacrifice ? `Penyihir membangkitkan ${pname(room, n.witchRevive || n.witchSacrifice)} dari kematian.` : 'Penyihir diam saja malam ini.'));
     nextNightStep(room); return { ok: true };
   }
   if (step === 'blight' && player.role === 'blight') {
     if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
     n.blightInfect = target.id; player.blightLastRound = room.round;
-    addHistory(room, 'blight', 'Blight menulari', `Blight menulari ${target.name}.`, `Blight menyebarkan wabah ke ${target.name} dalam diam.`);
+    addHistory(room, 'blight', 'Wabah menulari', `Wabah menulari ${target.name}.`, `Wabah menulari ${target.name} dalam diam.`);
     nextNightStep(room); return { ok: true };
   }
   return { error: 'Bukan giliranmu.' };
@@ -803,7 +822,7 @@ function nightAction(room, player, data) {
 
 
 // ---- Penyelesaian malam ----
-// Doppelgänger: jalankan perubahan tertunda — target mati 1 ronde lalu,
+// Peniru: jalankan perubahan tertunda — target mati 1 ronde lalu,
 // Doppel masih hidup, target belum bangkit lagi. Dipanggil di akhir malam.
 function processPendingDoppels(room) {
   for (const d of [...room.players.values()].filter(x => x.alive && x.role === 'doppel' && x.pendingCopy)) {
@@ -815,7 +834,7 @@ function processPendingDoppels(room) {
     d.potions = d.role === 'witch' ? { revive: 1, poison: 1, sacrifice: 0 } : null;
     d.bullets = d.role === 'sheriff' ? 2 : 0;
     d.shields = d.role === 'survivor' ? 2 : 0;
-    d.alphaUsed = false; d.mirageLastRound = 0; d.skLastRound = 0; d.blightLastRound = 0; d.doctorLastRound = 0; d.mirageUses = 0; d.guardianLastTarget = null;
+    d.alphaUsed = false; d.mirageLastRound = 0; d.skLastRound = 0; d.blightLastRound = 0; d.doctorLastRound = 0; d.guardianLastTarget = null;
     addHistory(room, 'doppel', `${d.name} mengambil alih peran`, `${d.name} berubah menjadi ${ROLES[pc.role].name} setelah hidup 1 malam lagi.`, `${d.name} berubah — kini dia ${ROLES[pc.role].name}!`);
   }
 }
@@ -823,8 +842,8 @@ function processPendingDoppels(room) {
 function killPlayer(room, player, cause) {
   if (!player.alive) return [];
   player.alive = false; player.deathRound = room.round;
-  // Wolf Cub (aturan lama, nerf 2026-12-06): pack murka HANYA kalau Cub
-  // digantung ('dikeluarkan lewat voting') atau ditembak Sheriff —
+  // Anak Serigala (aturan lama, nerf 2026-12-06): pack murka HANYA kalau Cub
+  // digantung ('dikeluarkan lewat voting') atau ditembak Polisi —
   // bukan mati diserang/diracun malam, ditembak Pemburu, atau patah hati.
   if (player.role === 'cub' && (cause === 'dikeluarkan lewat voting' || cause === 'ditembak Sheriff')) { room.enraged = true; room.cubDiedTonight = true; }
   const deaths = [player];
@@ -834,7 +853,7 @@ function killPlayer(room, player, cause) {
     const lover = room.players.get(player.loverId);
     if (lover && lover.alive) { lover.alive = false; lover.deathRound = room.round; deaths.push(lover); log(room, `${lover.name} ikut mati patah hati.`); addHistory(room, 'death', `${lover.name} patah hati`, `${lover.name} ikut mati karena kekasihnya ${player.name} mati.`, `${lover.name} tidak sanggup hidup tanpa ${player.name} — ikut mati patah hati.`); }
   }
-  // Doppelgänger: TIDAK langsung berubah (nerf 2026-12-06) — harus hidup
+  // Peniru: TIDAK langsung berubah (nerf 2026-12-06) — harus hidup
   // 1 malam lagi dulu; perubahan terjadi di akhir malam berikut.
   const dops = [...room.players.values()].filter(x => x.alive && x.role === 'doppel' && !x.copied && x.copyTargetId === player.id);
   for (const d of dops) {
@@ -856,14 +875,14 @@ function hunterShot(room, hunter, targetId) {
   if (!target || !target.alive || target.id === hunter.id) return [];
   return killPlayer(room, target, 'ditembak Pemburu');
 }
-// Sheriff bisa menembak kapan saja mulai Ronde 2 (2 peluru).
-// Kalau salah menembak Good Side, Sheriff ikut mati. Wolf Cub yang
+// Polisi bisa menembak kapan saja mulai Ronde 2 (2 peluru).
+// Kalau salah menembak Pihak Baik, Polisi ikut mati. Anak Serigala yang
 // ditembak membuat pack murka (malam berikut bunuh 2).
 function sheriffShot(room, player, targetId) {
   if (!['night', 'morning', 'discussion', 'voting'].includes(room.phase)) return { error: 'Tidak bisa menembak sekarang.' };
-  if (player.role !== 'sheriff' || !player.alive) return { error: 'Kamu bukan Sheriff yang hidup.' };
-  if ((player.bullets || 0) <= 0) return { error: 'Peluru Sheriff sudah habis.' };
-  if (room.round === 1) return { error: 'Sheriff belum bisa menembak di Ronde 1.' };
+  if (player.role !== 'sheriff' || !player.alive) return { error: 'Kamu bukan Polisi yang hidup.' };
+  if ((player.bullets || 0) <= 0) return { error: 'Peluru Polisi sudah habis.' };
+  if (room.round === 1) return { error: 'Polisi belum bisa menembak di Ronde 1.' };
   const target = room.players.get(targetId);
   if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
   player.bullets--;
@@ -873,11 +892,11 @@ function sheriffShot(room, player, targetId) {
   if (target.role === 'hunter') hunterAutoShot(room, target, deaths);
   if (targetGood) {
     deaths.push(...killPlayer(room, player, 'salah menembak Good Side'));
-    log(room, `Sheriff ${player.name} salah menembak ${target.name} (Good Side) dan ikut mati.`);
+    log(room, `Polisi ${player.name} salah menembak ${target.name} (Pihak Baik) dan ikut mati.`);
   } else {
-    log(room, `Sheriff ${player.name} menembak ${target.name} (${ROLES[target.role].name}).`);
+    log(room, `Polisi ${player.name} menembak ${target.name} (${ROLES[target.role].name}).`);
   }
-  addHistory(room, 'sheriff', `Sheriff menembak ${target.name}`, `${player.name} menembak ${target.name} (${ROLES[target.role].name}).${targetGood ? ` Salah sasaran — ${player.name} ikut mati.` : ''} Sisa peluru: ${player.bullets}.`, `${player.name} menarik pelatuk — ${target.name} tumbang.${targetGood ? ' Tapi dia salah sasaran, dan Sheriff ikut tumbang.' : ''}`);
+  addHistory(room, 'sheriff', `Polisi menembak ${target.name}`, `${player.name} menembak ${target.name} (${ROLES[target.role].name}).${targetGood ? ` Salah sasaran — ${player.name} ikut mati.` : ''} Sisa peluru: ${player.bullets}.`, `${player.name} menarik pelatuk — ${target.name} tumbang.${targetGood ? ' Tapi dia salah sasaran, dan Polisi ikut tumbang.' : ''}`);
   pushState(room);
   const win = checkWin(room);
   if (win) endGame(room, win);
@@ -919,7 +938,7 @@ function resolveNight(room) {
   const savedIds = new Set(n.doctorSave || []);
   const savedByDoctor = victims.filter(v => savedIds.has(v.id));
   victims = victims.filter(v => !savedIds.has(v.id));
-  // Perisai Survivor (otomatis, 2 lapis) menahan serangan malam.
+  // Perisai Penyintas (otomatis, 2 lapis) menahan serangan malam.
   const shielded = [];
   victims = victims.filter(v => {
     if (v.role === 'survivor' && (v.shields || 0) > 0) { v.shields--; shielded.push(v); return false; }
@@ -946,7 +965,7 @@ function resolveNight(room) {
   // Blight menulari 1 pemain.
   if (n.blightInfect) {
     const t = room.players.get(n.blightInfect);
-    if (t && t.alive) { t.infected = true; if (!room.infected) room.infected = new Set(); room.infected.add(t.id); addHistory(room, 'blight', `${t.name} terinfeksi`, `${t.name} terinfeksi wabah Blight.`, `${t.name} kini membawa wabah Blight.`); }
+    if (t && t.alive) { t.infected = true; if (!room.infected) room.infected = new Set(); room.infected.add(t.id); addHistory(room, 'blight', `${t.name} terinfeksi`, `${t.name} terinfeksi wabah.`, `${t.name} kini membawa wabah.`); }
   }
   // Murka malam ini habis dipakai — kecuali Cub baru mati malam ini,
   // maka murka berlaku malam berikut. (Tembakan Pemburu setelah baris
@@ -959,9 +978,9 @@ function resolveNight(room) {
   log(room, deaths.length ? `Pagi: ${deaths.map(pl => pl.name).join(', ')} mati.` : 'Pagi: tidak ada yang mati semalam.');
   let mDetail = deaths.length ? `Mati: ${deaths.map(pl => `${pl.name} (${ROLES[pl.role].name})`).join(', ')}.` : 'Tidak ada yang mati semalam.';
   if (savedByDoctor.length) mDetail += ` Dokter menyelamatkan ${savedByDoctor.map(pl => pl.name).join(', ')}.`;
-  if (shielded.length) mDetail += ` Perisai Survivor menahan serangan ke ${shielded.map(pl => pl.name).join(', ')}.`;
-  if (revived.length) mDetail += ` Witch membangkitkan ${revived.map(pl => pl.name).join(', ')}.`;
-  if (room.dogReveal) mDetail += ` Anjing: ${room.dogReveal.name} ternyata ${room.dogReveal.isWolf ? 'tim Werewolf' : 'bukan Werewolf'}.`;
+  if (shielded.length) mDetail += ` Perisai Penyintas menahan serangan ke ${shielded.map(pl => pl.name).join(', ')}.`;
+  if (revived.length) mDetail += ` Penyihir membangkitkan ${revived.map(pl => pl.name).join(', ')}.`;
+  if (room.dogReveal) mDetail += ` Anjing: ${room.dogReveal.name} ternyata ${room.dogReveal.isWolf ? 'tim Serigala' : 'bukan Serigala'}.`;
   if (room.plagueId) mDetail += ` Wabah: ${pname(room, room.plagueId)} tidak bisa voting.`;
   if (room.quakeIds && room.quakeIds.length) mDetail += ` Gempa: ${room.quakeIds.map(id => pname(room, id)).join(', ')} tidak bisa voting.`;
   addHistory(room, 'morning', 'Pagi — korban', mDetail, deaths.length ? `Pagi harinya, desa menemukan ${deaths.map(pl => pl.name).join(', ')} sudah tidak bernyawa.` : 'Tidak ada yang mati semalam — desa bernapas lega.');
@@ -1115,7 +1134,7 @@ function resolveMayorVeto(room, approve) {
   finishTally(room, out, [[po.id, po.votes]], po.detail, po.totals, po.abstains);
 }
 function finishTally(room, out, entries, dayVoteDetail, dayTotalsStr, abstains) {
-  if (out.role === 'tanner') { endGame(room, { winner: 'tanner', text: `Tanner (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.` }); return; }
+  if (out.role === 'tanner') { endGame(room, { winner: 'tanner', text: `Tukang Kulit (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.` }); return; }
   const deaths = killPlayer(room, out, 'dikeluarkan lewat voting'); // murka Cub (kalau out Cub) sudah dicatat killPlayer
   if (out.role === 'hunter') hunterAutoShot(room, out, deaths);
   room.morning = { deaths: deaths.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role].name })) };
@@ -1156,12 +1175,12 @@ function checkWin(room) {
   const blight = alive.find(p => p.role === 'blight');
   if (blight && alive.length > 0) {
     const infectedAlive = alive.filter(p => p.infected).length;
-    if (infectedAlive >= Math.ceil((alive.length - 1) * 0.90)) return { winner: 'blight', text: `Blight (${blight.name}) menang! ${infectedAlive} dari ${alive.length} pemain hidup sudah terinfeksi wabah.` };
+    if (infectedAlive >= Math.ceil((alive.length - 1) * 0.90)) return { winner: 'blight', text: `Wabah (${blight.name}) menang! ${infectedAlive} dari ${alive.length} pemain hidup sudah terinfeksi wabah.` };
   }
   // Serial Killer sendirian.
-  if (alive.length === 1 && alive[0].role === 'serial') return { winner: 'serial', text: `Serial Killer (${alive[0].name}) menang sendirian.` };
+  if (alive.length === 1 && alive[0].role === 'serial') return { winner: 'serial', text: `Pembunuh Berantai (${alive[0].name}) menang sendirian.` };
   // Lone Wolf sendirian.
-  if (alive.length === 1 && alive[0].role === 'lone') return { winner: 'lone', text: `Lone Wolf (${alive[0].name}) menang sendirian.` };
+  if (alive.length === 1 && alive[0].role === 'lone') return { winner: 'lone', text: `Serigala Tunggal (${alive[0].name}) menang sendirian.` };
   // Peran netral soliter sendirian (Doppelgänger / Survivor).
   if (alive.length === 1 && (alive[0].role === 'doppel' || alive[0].role === 'survivor')) return { winner: alive[0].role, text: `${ROLES[alive[0].role].name} (${alive[0].name}) menang sendirian — yang tersisa hanya dia.` };
   // Sepasang kekasih tersisa berdua.
@@ -1169,9 +1188,9 @@ function checkWin(room) {
   const wolves = alive.filter(p => effectiveTeam(room, p) === 'wolf');
   const villagers = alive.filter(p => effectiveTeam(room, p) === 'village');
   const survivorAlive = alive.find(p => p.role === 'survivor');
-  const survNote = survivorAlive ? ` Survivor (${survivorAlive.name}) juga menang karena masih hidup.` : '';
-  if (!wolves.length) return { winner: 'village', text: 'Semua tim Werewolf sudah habis. Warga menang!' + survNote };
-  if (wolves.length >= villagers.length && villagers.length > 0) return { winner: 'wolf', text: 'Jumlah Werewolf sudah sama dengan Warga. Werewolf menang!' + survNote };
+  const survNote = survivorAlive ? ` Penyintas (${survivorAlive.name}) juga menang karena masih hidup.` : '';
+  if (!wolves.length) return { winner: 'village', text: 'Semua tim Serigala sudah habis. Warga menang!' + survNote };
+  if (wolves.length >= villagers.length && villagers.length > 0) return { winner: 'wolf', text: 'Jumlah Serigala sudah sama dengan Warga. Serigala menang!' + survNote };
   if (wolves.length === 0 && villagers.length === 0) return { winner: 'neutral', text: 'Hanya peran netral yang tersisa.' };
   return null;
 }
@@ -1257,11 +1276,13 @@ function handle(ws, msg, ip) {
     }
     if (room.narrator && room.narrator.name === msg.name) return send(ws, { type: 'error', message: 'Nama itu dipakai Narator room ini.' });
     if (msg.asNarrator) return send(ws, { type: 'error', message: 'Slot Narator sudah terisi atau namanya tidak cocok.' });
-    if (room.phase !== 'lobby' && room.phase !== 'room') return send(ws, { type: 'error', message: 'Game sudah dimulai.' });
-    if (room.players.size >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room penuh.' });
-    // Reconnect: nama sama, pemain sudah ada tapi terputus.
+    // Reconnect HARUS dicek SEBELUM cek fase: pemain yang putus di tengah
+    // game harus bisa kembali ke tempatnya (peran, fase, ronde yang sama)
+    // tanpa refresh dan tanpa peran baru — reconnect tidak pernah bagi ulang.
     const existing = [...room.players.values()].find(p => p.name === msg.name && !p.ws);
     if (existing) { existing.ws = ws; ws._room = room; ws._playerId = existing.id; log(room, `${existing.name} reconnect.`); return pushState(room); }
+    if (room.phase !== 'lobby' && room.phase !== 'room') return send(ws, { type: 'error', message: 'Game sudah dimulai.' });
+    if (room.players.size >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room penuh.' });
     if ([...room.players.values()].some(p => p.name === msg.name)) return send(ws, { type: 'error', message: 'Nama sudah dipakai di room ini.' });
     const p = addPlayer(room, ws, msg.name, false);
     log(room, `${p.name} bergabung.`);
@@ -1314,7 +1335,7 @@ function handle(ws, msg, ip) {
       return pushState(roomN);
     }
     if (msg.type === 'play_again' && roomN.phase === 'ended') {
-      for (const p of roomN.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; p.ready = false; p.infected = false; p.bullets = 0; p.shields = 0; p.deathRound = null; p.pendingCopy = null; p.blightLastRound = 0; p.doctorLastRound = 0; p.mirageUses = 0; p.guardianLastTarget = null; }
+      for (const p of roomN.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; p.ready = false; p.infected = false; p.bullets = 0; p.shields = 0; p.deathRound = null; p.pendingCopy = null; p.blightLastRound = 0; p.doctorLastRound = 0; p.guardianLastTarget = null; }
       roomN.phase = 'lobby'; roomN.winner = null; roomN.winText = null; roomN.round = 0; roomN.infected = new Set(); roomN.enraged = false; roomN.cubDiedTonight = false; roomN.pendingOut = null; roomN.quakeIds = null; roomN.mayorVetoUsed = false; roomN.pendingLovers = null;
       return pushState(roomN);
     }
@@ -1389,7 +1410,7 @@ function handle(ws, msg, ip) {
     const r = hunterShot(room, player, msg.targetId); if (r.length) pushState(room); return;
   }
   if (msg.type === 'play_again' && player.isHost && room.phase === 'ended') {
-    for (const p of room.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; p.ready = false; p.infected = false; p.bullets = 0; p.shields = 0; p.deathRound = null; p.pendingCopy = null; p.blightLastRound = 0; p.doctorLastRound = 0; p.mirageUses = 0; p.guardianLastTarget = null; }
+    for (const p of room.players.values()) { p.role = null; p.alive = true; p.loverId = null; p.voted = false; p.ready = false; p.infected = false; p.bullets = 0; p.shields = 0; p.deathRound = null; p.pendingCopy = null; p.blightLastRound = 0; p.doctorLastRound = 0; p.guardianLastTarget = null; }
     room.phase = 'lobby'; room.winner = null; room.winText = null; room.round = 0; room.infected = new Set(); room.enraged = false; room.cubDiedTonight = false; room.pendingOut = null; room.quakeIds = null; room.mayorVetoUsed = false; room.pendingLovers = null;
     return pushState(room);
   }

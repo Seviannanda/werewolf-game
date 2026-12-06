@@ -22,11 +22,13 @@
   </div>
 </header>
 <main id="app">
+  <!-- Banner reconnect: muncul saat koneksi putus dan client menyambung lagi sendiri. -->
+  <div id="reconnect-banner" class="reconnect-banner hidden" role="status"></div>
   <!-- HOME -->
   <section id="view-home" class="card">
     <h2>🌙 Mulai main</h2>
-    <p>Buat room, bagi kode ke temanmu, dan cari tahu siapa Werewolf-nya sebelum desa habis.</p>
-    <label>Namamu <input id="name" maxlength="20" placeholder="cth: Nanda" autocomplete="off"></label>
+    <p>Buat room, bagi kode ke temanmu, dan cari tahu siapa Serigala-nya sebelum desa habis.</p>
+    <label>Namamu <input id="name" maxlength="20" placeholder="contoh: Edzy" autocomplete="off"></label>
     <div class="row">
       <button id="btn-create" class="primary">🐺 Buat Room</button>
       <button id="btn-demo" class="ghost">🤖 Mode Demo (lawan bot)</button>
@@ -35,7 +37,7 @@
     <label>Kode room <input id="code" maxlength="6" placeholder="cth: K7P2" autocomplete="off" style="text-transform:uppercase"></label>
     <button id="btn-join" class="primary full">🚪 Gabung Room</button>
     <p id="home-err" class="err"></p>
-    <p class="hint" id="ws-hint"></p>
+    <p class="hint"><span id="ws-dot" class="ws-dot"></span> <span id="ws-hint"></span></p>
     <button id="btn-guide-home" class="ghost full" type="button">📖 Panduan Role &amp; Event — 28 peran • 13 event</button>
   </section>
 
@@ -118,7 +120,7 @@
       <p class="hint">Centang manual: hitungan di bawah mengikuti preset yang dipilih. Kalau kamu ubah +/−, preset otomatis jadi Custom. Total peran otomatis sama dengan jumlah pemain — Warga mengisi sisa.</p>
       <div id="role-manual" class="hidden"></div>
       <p id="role-total" class="hint hidden"></p>
-      <h4 class="timer-title">⏱️ Timer (5 detik – 1 menit, diskusi 1–3 menit)</h4>
+      <h4 class="timer-title">⏱️ Timer semua peran malam (5 detik – 1 menit, diskusi 1–3 menit)</h4>
       <label class="timer-preset-label">Preset timer
         <select id="timer-preset">
           <option value="kilat">Kilat (serba cepat)</option>
@@ -174,10 +176,10 @@
          panel (Naskah / History / Peran) — hanya SATU isi yang kebuka
          supaya panel tetap pendek dan tidak menuhin layar. Tombol Lanjut
          tetap di bawah dan tidak ikut ganti pas pindah tab. Tab History
-         berisi timeline aksi tiap ronde (vote WW, Witch, Peramal, korban
+         berisi timeline aksi tiap ronde (vote Serigala, Penyihir, Peramal, korban
          pagi, voting siang) + kalimat cerita siap baca — hanya Narator
          yang melihatnya. Pilihan event manual hanya muncul di tab Naskah
-         saat fase 'event'. Vote Werewolf yang seri DIUNDI ACAK oleh
+         saat fase 'event'. Vote Serigala yang seri DIUNDI ACAK oleh
          server/demo, bukan dipilih Narator. -->
     <div id="narrator-panel" class="narrator-panel hidden">
       <h3>🎙️ Panel Narator</h3>
@@ -245,9 +247,9 @@
         <div class="row"><button id="btn-night-confirm" class="primary" type="button">✅ Konfirmasi</button><button id="btn-night-cancel" class="ghost" type="button">Batalkan</button></div>
       </div>
     </div>
-    <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Werewolf-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
+    <div id="vote-box" class="hidden"><h3>🗳️ Voting — siapa Serigala-nya?</h3><div id="vote-targets"></div><button id="btn-abstain" class="ghost full">⛔ Tidak Vote / Abstain</button><p id="vote-status" class="hint"></p><div id="vote-confirm" class="hidden"><p id="vote-picked-text"></p><div class="row"><button id="btn-vote-lock" class="primary">🔒 Kunci Vote</button><button id="btn-vote-cancel" class="ghost">Batalkan</button></div></div><div id="vote-totals"></div></div>
     <div id="veto-box" class="hidden"><h3>👑 Veto Wali Kota</h3><p id="veto-text"></p><p id="veto-wait" class="hint hidden">Menunggu Wali Kota memutuskan…</p><div class="row"><button id="btn-veto-approve" class="primary" type="button">✅ Setujui hukuman</button><button id="btn-veto-cancel" class="ghost" type="button">🚫 Batalkan hukuman</button></div></div>
-    <div id="sheriff-box" class="hidden"><h3>🔫 Tembakan Sheriff</h3><p id="sheriff-text"></p><div id="sheriff-targets"></div><div class="row"><button id="btn-sheriff-confirm" class="primary hidden" type="button">✅ Konfirmasi tembakan</button></div></div>
+    <div id="sheriff-box" class="hidden"><h3>🔫 Tembakan Polisi</h3><p id="sheriff-text"></p><div id="sheriff-targets"></div><div class="row"><button id="btn-sheriff-confirm" class="primary hidden" type="button">✅ Konfirmasi tembakan</button></div></div>
     <div id="seer-box" class="seer-box hidden"><h3>🔮 Hasil terawangan</h3><div id="seer-results"></div><p class="hint">Hanya kamu (Peramal) yang bisa melihat ini. Ketuk kotak pemain yang sudah dicek untuk membalik kartunya dan melihat perannya.</p></div>
     <div id="players-box"><h3>👥 Pemain</h3><p class="hint">Hijau = hidup, merah = mati. Ketuk kotakmu sendiri untuk membalik kartu dan melihat peranmu.</p><div id="game-players" class="game-grid"></div></div>
     <p id="game-err" class="err"></p>
@@ -258,7 +260,7 @@
   <button id="btn-chat-fab" class="chat-fab hidden" aria-label="Buka chat">💬<span id="chat-badge" class="chat-badge hidden">0</span></button>
   <div id="chat-drawer" class="chat-drawer hidden" role="dialog" aria-label="Chat game">
     <div class="chat-drawer-head"><h3 id="chat-title">🏡 Chat Desa</h3><button id="btn-chat-close" type="button" class="modal-close chat-close" aria-label="Tutup chat">×</button></div>
-    <div class="chat-tabs"><button id="chat-tab-village" class="chat-tab active" type="button">🏡 Desa</button><button id="chat-tab-wolf" class="chat-tab hidden" type="button">🐺 Werewolf</button></div>
+    <div class="chat-tabs"><button id="chat-tab-village" class="chat-tab active" type="button">🏡 Desa</button><button id="chat-tab-wolf" class="chat-tab hidden" type="button">🐺 Serigala</button></div>
     <div id="chat-log"></div>
     <div class="row"><input id="chat-in" maxlength="200" placeholder="Tulis pesan…"><button id="btn-chat">Kirim</button></div>
   </div>
@@ -270,12 +272,12 @@
       <button id="btn-guide-close" class="modal-close" aria-label="Tutup panduan">×</button>
       <h2 id="guide-title">📖 Panduan Role &amp; Event</h2>
       <p class="hint">28 peran • 13 event malam. Cari di bawah, klik kartunya untuk lihat kemampuan lengkap.</p>
-      <input id="guide-search" type="search" placeholder="🔍 Cari peran atau event… (cth: Sheriff, Bulan Darah)" autocomplete="off">
+      <input id="guide-search" type="search" placeholder="🔍 Cari peran atau event… (cth: Polisi, Bulan Darah)" autocomplete="off">
       <div id="guide-filters" class="guide-filters">
         <button data-filter="all" class="guide-pill active" type="button">Semua</button>
-        <button data-filter="good" class="guide-pill" type="button">🟢 Good Side</button>
-        <button data-filter="bad" class="guide-pill" type="button">🔴 Bad Side</button>
-        <button data-filter="neutral" class="guide-pill" type="button">⚪ Neutral</button>
+        <button data-filter="good" class="guide-pill" type="button">🟢 Pihak Baik</button>
+        <button data-filter="bad" class="guide-pill" type="button">🔴 Pihak Jahat</button>
+        <button data-filter="neutral" class="guide-pill" type="button">⚪ Netral</button>
         <button data-filter="event" class="guide-pill" type="button">🎲 Event</button>
         <button data-filter="how" class="guide-pill" type="button">🎯 Cara Main</button>
       </div>
@@ -287,10 +289,10 @@
         <ol class="steps">
           <li><span class="n">1</span><span><b>Buat room</b> dan atur peran + timer di lobby.</span></li>
           <li><span class="n">2</span><span><b>Bagikan kode room</b> ke temanmu — mereka tinggal masukin kode itu.</span></li>
-          <li><span class="n">3</span><span><b>Main malam &amp; siang:</b> Werewolf menyerang diam-diam, desa voting siang harinya.</span></li>
+          <li><span class="n">3</span><span><b>Main malam &amp; siang:</b> Serigala menyerang diam-diam, desa voting siang harinya.</span></li>
         </ol>
         <h3>⏱️ Timer &amp; pengaturan</h3>
-        <p>Room Master mengatur timer per fase: Werewolf 30 detik, Peramal 20, Dokter 20, Witch 20, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Jumlah pemain 6–40 (atau Custom). Preset peran seimbang — peran khusus ikut bertambah kalau pemain bertambah, Warga hanya pengisi sisa dan tidak pernah mendominasi: contoh 40 pemain, Klasik = 8 Werewolf + 17 peran khusus + 15 Warga; Lengkap = 8 Werewolf + 21 peran khusus + 11 Warga; Chaos = 7 Werewolf + 1 Alpha + 26 peran khusus/solo + 6 Warga. Centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−. Di mode manual, total peran selalu sama dengan jumlah pemain (Warga mengisi sisa otomatis), dan tombol Mulai nonaktif kalau total belum sama.</p>
+        <p>Room Master mengatur timer per fase: Serigala 30 detik, peran malam lain 20 detik, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–3 menit). Jumlah pemain 6–40 (atau Custom). Preset peran seimbang — peran khusus ikut bertambah kalau pemain bertambah, Warga hanya pengisi sisa dan tidak pernah mendominasi: contoh 40 pemain, Klasik = 8 Serigala + 17 peran khusus + 15 Warga; Lengkap = 8 Serigala + 21 peran khusus + 11 Warga; Chaos = 7 Serigala + 1 Alpha + 26 peran khusus/solo + 6 Warga. Centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−. Di mode manual, total peran selalu sama dengan jumlah pemain (Warga mengisi sisa otomatis), dan tombol Mulai nonaktif kalau total belum sama.</p>
         <h3>🛡️ Anti-bot &amp; ringan</h3>
         <p>Kode room + batas percobaan join + rate limit, semua di server. Tanpa CAPTCHA gambar, tanpa video call, tanpa aset berat — makanya hemat kuota.</p>
         <h3>🌐 Multiplayer</h3>
