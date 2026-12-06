@@ -47,6 +47,93 @@ const EVENTS = {
 };
 let ws = null, state = null, myName = '', demo = null;
 let chatSeen = 0, chatOpen = false;
+
+// ---- SFX (2026-12-06, base64 2026-12-06) ----
+// Suara pendek per peran/fase, volume pelan. Suara di-embed sebagai data URI
+// base64 di client/sfx-data.js (var SFX_DATA) — file MP3 asli ada di
+// client/sfx/ (Mixkit License, daftar + lisensi di client/SFX_SOURCES.md).
+// Base64 dipakai supaya bisa di-push lewat connector GitHub yang hanya
+// menerima file teks UTF-8 (file biner .mp3 ditolak). Kalau SFX_DATA tidak
+// ada (misal file tidak ter-load), fallback ke file sfx/*.mp3. Preload hanya
+// setelah interaksi pertama user (browser memblokir autoplay); bunyi 1x per
+// fase/langkah, tidak pernah looping, tidak pernah barengan. Total ±320 KB.
+const SFX_FILES = { night: 'night.mp3', howl: 'howl.mp3', attack: 'attack.mp3', heartbeat: 'heartbeat.mp3', potion: 'potion.mp3', chime: 'chime.mp3', gunshot: 'gunshot.mp3', bellVote: 'bell-vote.mp3', bellDiscuss: 'bell-discuss.mp3', win: 'win.mp3', lose: 'lose.mp3', shimmer: 'shimmer.mp3' };
+const SFX_VOL = { night: 0.15, howl: 0.25, attack: 0.25, heartbeat: 0.25, potion: 0.25, chime: 0.25, gunshot: 0.25, bellVote: 0.25, bellDiscuss: 0.25, win: 0.25, lose: 0.25, shimmer: 0.20 };
+let sfxMuted = false; try { sfxMuted = localStorage.getItem('ww_sfx_muted') === '1'; } catch (e) {}
+let sfxAudio = {}; // key -> HTMLAudioElement (dibuat saat preload)
+let sfxUnlocked = false;
+let sfxPlayedLog = []; // kunci bunyi yang sudah dimainkan (dipakai tes)
+function sfxPreload() {
+  if (sfxUnlocked || typeof Audio === 'undefined') return;
+  sfxUnlocked = true;
+  const data = (typeof SFX_DATA !== 'undefined' && SFX_DATA) ? SFX_DATA : null;
+  for (const k in SFX_FILES) {
+    try { const a = new Audio(data && data[k] ? data[k] : 'sfx/' + SFX_FILES[k]); a.preload = 'auto'; a.volume = SFX_VOL[k] || 0.25; sfxAudio[k] = a; } catch (e) {}
+  }
+}
+function sfxPlay(key) {
+  if (sfxMuted || !SFX_FILES[key]) return;
+  if (!sfxUnlocked) sfxPreload();
+  const a = sfxAudio[key];
+  if (!a) return;
+  sfxPlayedLog.push(key);
+  try { a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function sfxSetMuted(m) {
+  sfxMuted = !!m;
+  try { localStorage.setItem('ww_sfx_muted', sfxMuted ? '1' : '0'); } catch (e) {}
+  const b = $('btn-sfx'); if (b) { b.textContent = sfxMuted ? '🔇' : '🔊'; b.setAttribute('aria-label', sfxMuted ? 'Suara: nonaktif' : 'Suara: aktif'); }
+}
+// Preload di interaksi pertama (klik/ketuk) — bukan saat halaman dimuat,
+// supaya tidak dianggap autoplay oleh browser.
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, sfxPreload, { once: true }));
+// Tombol mute 🔊/🔇 di kanan atas (di samping tombol bantuan).
+const _sfxBtn = $('btn-sfx'); if (_sfxBtn) { _sfxBtn.onclick = () => sfxSetMuted(!sfxMuted); sfxSetMuted(sfxMuted); }
+// Bunyi 1x per fase/langkah: dipanggil dari renderGame (multiplayer & demo).
+// Tanda fase masuk (phase|ronde) memicu bunyi fase; tanda langkah malam
+// (ronde|nightStep) memicu bunyi peran. Render ulang fase/langkah yang sama
+// tidak memutar ulang.
+let sfxLastPhaseSig = '', sfxLastStepSig = '';
+function sfxDidIWin(s) {
+  const me = s.me || (demo && demo.me) || null;
+  if (!me) return true;
+  if (me.isNarrator) return true; // Narator tidak punya kubu — bunyi menang
+  const fac = ROLE_FACTION[me.role] || 'neutral';
+  if (s.winner === 'village') return fac === 'good';
+  if (s.winner === 'wolf') return fac === 'bad';
+  if (s.winner === 'lovers') return me.role === 'lover' || !!me.loverId;
+  if (s.winner === 'tanner') return me.role === 'tanner';
+  if (s.winner === 'lone') return me.role === 'lone';
+  if (s.winner === 'blight') return me.role === 'blight';
+  if (s.winner === 'serial') return me.role === 'serial';
+  if (s.winner === 'doppel') return me.role === 'doppel';
+  if (s.winner === 'survivor') return me.role === 'survivor';
+  return false;
+}
+function sfxTick(s) {
+  if (!s || s.phase === 'lobby' || s.phase === 'room' || s.phase === 'reveal') return;
+  const me = s.me || (demo && demo.me) || null;
+  const deaths = (s.morning && s.morning.deaths && s.morning.deaths.length) || 0;
+  const phaseSig = [s.phase, s.round, deaths, s.winner || ''].join('|');
+  if (phaseSig !== sfxLastPhaseSig) {
+    sfxLastPhaseSig = phaseSig;
+    if (s.phase === 'night') sfxPlay('night'); // masuk fase malam — jangkrik, sangat pelan
+    else if (s.phase === 'morning' && deaths > 0) sfxPlay('attack'); // pagi ada korban
+    else if (s.phase === 'discussion') sfxPlay('bellDiscuss');
+    else if (s.phase === 'voting') sfxPlay('bellVote');
+    else if (s.phase === 'ended' && s.winner) sfxPlay(sfxDidIWin(s) ? 'win' : 'lose');
+  }
+  if (s.phase === 'night' && s.nightStep) {
+    const stepSig = [s.round, s.nightStep].join('|');
+    if (stepSig === sfxLastStepSig) return;
+    sfxLastStepSig = stepSig;
+    // Fatamorgana TIDAK berbunyi di sini: shimmer hanya diputar saat
+    // Fatamorgana mengaktifkan pembalikan, dan hanya ia yang mendengarnya
+    // (misterius — pemain lain tidak tahu ia memakai skill atau tidak).
+    const stepSfx = { werewolf: 'howl', alpha: 'howl', doctor: 'heartbeat', guardian: 'heartbeat', witch: 'potion', seer: 'chime', sorcerer: 'chime' };
+    if (stepSfx[s.nightStep]) sfxPlay(stepSfx[s.nightStep]);
+  }
+}
 let seerChecks = {}; // id pemain -> {name, faction, isWolf, isMayor, roleName} — hanya Peramal yang melihat ini
 let sorcererChecks = {}; // id -> {name, isSeer} — hanya Sorcerer
 let investigatorChecks = {}; // id -> {name, clue} — hanya Investigator
@@ -1769,7 +1856,7 @@ function renderMirageMulti(s, me) {
   $('night-desc').textContent = 'Aktifkan untuk membalik SEMUA hasil terawangan Peramal malam ini. Tiap 2 malam, tanpa batas pemakaian. Hanya kamu yang melihat pilihan ini.';
   box.innerHTML = `<div class="mirage-box"><div class="row"><button id="btn-mirage-on" class="primary full" type="button">✅ Aktifkan pembalikan malam ini</button><button id="btn-mirage-skip" class="skip-btn full" type="button">⏭ Lewati — jangan aktifkan</button></div></div>`;
   const on = $('btn-mirage-on');
-  if (on) on.onclick = () => { send({ type: 'night_action', activate: true }); $('night-box').classList.add('hidden'); };
+  if (on) on.onclick = () => { sfxPlay('shimmer'); send({ type: 'night_action', activate: true }); $('night-box').classList.add('hidden'); };
   const sk = $('btn-mirage-skip');
   if (sk) sk.onclick = () => { send({ type: 'night_action', skip: true }); $('night-box').classList.add('hidden'); };
 }
@@ -1861,7 +1948,7 @@ function renderMirageMulti(s, me) {
     st.innerHTML = s.players.filter(p => p.alive && p.id !== me.id).map(p => `<button data-id="${p.id}" class="${sheriffPick === p.id ? 'picked' : ''}">${p.name}</button>`).join('');
     st.querySelectorAll('button').forEach(b => b.onclick = () => { sheriffPick = b.dataset.id; st.querySelectorAll('button').forEach(x => x.classList.toggle('picked', x === b)); const cf = $('btn-sheriff-confirm'); if (cf) cf.classList.remove('hidden'); });
     const cf = $('btn-sheriff-confirm');
-    if (cf) { cf.classList.toggle('hidden', !sheriffPick); cf.onclick = () => { if (!sheriffPick) return; const id = sheriffPick; sheriffPick = null; if (demo) demoSheriffShot(id); else send({ type: 'sheriff_shot', targetId: id }); }; }
+    if (cf) { cf.classList.toggle('hidden', !sheriffPick); cf.onclick = () => { if (!sheriffPick) return; const id = sheriffPick; sheriffPick = null; if (demo) demoSheriffShot(id); else { sfxPlay('gunshot'); send({ type: 'sheriff_shot', targetId: id }); } }; }
   }
   if (s.voteTotals) $('vote-totals').textContent = (s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ')) + (s.abstainCount ? ` • Abstain: ${s.abstainCount} suara.` : '');
   // Grid pemain yang ringkas (bukan daftar memanjang). Hijau = hidup,
@@ -1929,6 +2016,7 @@ function renderMirageMulti(s, me) {
     animateIn(end, { duration: 600, scale: [0.96, 1] });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  sfxTick(s); // SFX 1x per fase/langkah (multiplayer & demo)
 }
 $('btn-chat').onclick = () => { const t = $('chat-in').value.trim(); if (!t) return; if (demo) demoChat(t); else send({ type: 'chat', text: t, channel: chatTab }); $('chat-in').value = ''; };
 $('btn-again').onclick = () => { if (demo) { showLocalLobby('demo', null, true); return; } send({ type: 'play_again' }); };
@@ -2772,6 +2860,7 @@ function demoWitchSkip() {
 function demoMirageActivate() {
   if (!demo || demo.phase !== 'night' || demo.awaiting !== 'mirage') return;
   demo.night.mirageActive = true; demo.me.mirageLastRound = demo.round;
+  sfxPlay('shimmer'); // hanya Fatamorgana yang mendengar — pemain lain tidak tahu
   demoAddHistory('mirage', 'Fatamorgana mengaktifkan pembalikan', 'Kamu membalik SEMUA hasil terawangan Peramal malam ini.', 'Fatamorgana membalik cermin malam — semua terawangan Peramal malam ini terbalik.');
   demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
 }
@@ -2924,6 +3013,7 @@ function demoHunterCheck(deaths, done) {
       else if (ids.length) {
         const t = demo.players.find(p => p.id === ids[0]);
         if (t && t.alive) {
+          sfxPlay('gunshot'); // Pemburu user menembak sebelum mati
           const extra = demoKill(t, 'ditembak Pemburu');
           demo._pendingDeaths.push(...extra);
           demoSay('Sistem', `${hunter.name} menembak ${t.name} sebelum mati.`);
@@ -2941,6 +3031,7 @@ function demoHunterCheck(deaths, done) {
     const cands = demo.players.filter(p => p.alive && p.id !== hunter.id);
     if (cands.length) {
       const t = cands[Math.floor(Math.random() * cands.length)];
+      sfxPlay('gunshot'); // Pemburu bot menembak sebelum mati
       const extra = demoKill(t, 'ditembak Pemburu');
       demo._pendingDeaths.push(...extra);
       demoSay('Sistem', `${hunter.name} menembak ${t.name} sebelum mati.`);
@@ -3240,6 +3331,7 @@ function demoSheriffShot(targetId) {
   const target = demo.players.find(p => p.id === targetId);
   if (!target || !target.alive || target.id === 'me') return false;
   demo.me.bullets--;
+  sfxPlay('gunshot'); // Polisi menembak (juga kalau dipanggil langsung, bukan lewat tombol)
   const targetGood = demoEffectiveTeam(target) === 'village';
   const deaths = demoKill(target, 'ditembak Sheriff'); // murka Cub (kalau target Cub) sudah dicatat demoKill
   if (target.role === 'hunter') {
@@ -3578,4 +3670,13 @@ window.__werewolfDemo = {
   homeNamePlaceholder: () => $('name').placeholder,
   lobbyValidationText: () => $('lobby-validation').textContent,
   roleTotalText: () => $('role-total').textContent,
+  sfxPlayed: () => [...sfxPlayedLog],
+  sfxClearLog: () => { sfxPlayedLog = []; },
+  sfxMuted: () => sfxMuted,
+  sfxBtnText: () => $('btn-sfx') ? $('btn-sfx').textContent : '',
+  clickSfxToggle: () => { const b = $('btn-sfx'); if (b) { b.click(); return true; } return false; },
+  sfxUnlock: () => sfxPreload(),
+  sfxVolumes: () => ({ ...SFX_VOL }),
+  sfxFiles: () => ({ ...SFX_FILES }),
+  sfxEmbedded: () => (typeof SFX_DATA !== 'undefined' && !!SFX_DATA) ? Object.keys(SFX_DATA) : [],
 };

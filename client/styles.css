@@ -335,6 +335,16 @@ footer code{color:#c4b5fd}
   border:2px solid rgba(255,255,255,.4);
   box-shadow:0 8px 20px rgba(0,0,0,.5), 0 0 0 4px rgba(139,92,246,.18);
 }
+/* Tombol mute SFX — di bawah tombol bantuan, bentuk sama */
+.sfx-btn{
+  position:fixed; top:70px; right:14px; z-index:60;
+  width:48px; height:48px; min-height:48px; padding:0;
+  border-radius:50%; font-size:24px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg,#a855f7,#7c3aed);
+  border:2px solid rgba(255,255,255,.4);
+  box-shadow:0 8px 20px rgba(0,0,0,.5), 0 0 0 4px rgba(139,92,246,.18);
+}
 /* Modal bantuan — overlay gelap, kartu bisa di-scroll */
 .modal{
   position:fixed; inset:0; z-index:70;
