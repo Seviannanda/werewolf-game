@@ -37,24 +37,32 @@ werewolf-game/
   Host buat room → dapat kode → teman join pakai kode + nama.
 - **28 peran** (saran teman, 2026-12-05): Werewolf, Warga, Peramal
   (cek kubu Good/Bad/Neutral, Mayor teridentifikasi langsung),
-  Dokter (selamatkan 1 dari daftar korban malam itu), Guardian
-  (lindungi 1 pemain; Malam 1 diberi tahu siapa Mayor), Witch
-  (1 racun + 1 bangkit; Pasar Gelap: ramuan ke-3 tukar nyawa),
-  Pemburu, Cupid, Lover, Wali Kota (vote ×2 + veto hukuman gantung),
-  Apseer (Murid Peramal), Mason, Traitor (terbaca Bad, tahu semua
-  Werewolf), Serigala Alpha (ubah 1 warga, terbaca Bad), Lone Wolf
-  (terbaca Bad, menang tetap solo), Wolf Cub (dibunuh dan mati →
-  pack murka, malam berikut bunuh 2), Lycan (terbaca Good), Tanner,
-  Sheriff (tembak kapan saja, 2 peluru; salah tembak Good Side ikut
-  mati), Investigator (petunjuk barang samar), Castor & Pollux
+  Dokter (selamatkan 1 dari daftar korban malam itu, hanya 1x per
+  2 malam), Guardian
+  (lindungi 1 pemain, tidak boleh yang sama 2 malam berturut-turut;
+  Malam 1 diberi tahu siapa Mayor), Witch
+  (pilih salah satu per malam: 1 racun ATAU 1 bangkit — bangkit max
+  3 ronde lalu, tidak bisa bangkitkan Peramal; Pasar Gelap: ramuan
+  ke-3 tukar nyawa),
+  Pemburu, Cupid (ikatan kekasih aktif mulai Malam 2), Lover,
+  Wali Kota (vote ×2 hanya saat voting seri + veto hukuman gantung
+  1x sepanjang game),
+  Apseer (Murid Peramal), Mason, Traitor (terbaca Bad, tahu 1
+  Werewolf), Serigala Alpha (ubah 1 warga mulai Malam 2, terbaca Bad),
+  Lone Wolf
+  (terbaca Bad, menang tetap solo), Wolf Cub (digantung atau ditembak
+  Sheriff → pack murka, malam berikut bunuh 2), Lycan (terbaca Good), Tanner,
+  Sheriff (tembak kapan saja mulai Ronde 2, 2 peluru; tidak bisa
+  menembak di Malam 1; salah tembak Good Side ikut mati),
+  Investigator (petunjuk barang samar), Castor & Pollux
   (saudara Divided Sibling; Castor kebal serangan Werewolf), Mirage
-  (balik hasil terawangan, cooldown 1 malam), Sorcerer (cari Seer:
+  (balik hasil terawangan, tiap 2 malam, max 2x se-game), Sorcerer (cari Seer:
   hasil "Seer"/"Non-Seer"; Apseer yang belum naik pangkat tetap
   Non-Seer, yang sudah jadi Peramal = Seer),
-  Doppelgänger (tirukan 1 pemain Malam 1, ambil alih saat target
-  mati), Serial Killer (bunuh 1/malam, cooldown 1 malam, kebal
-  serangan malam, Final Rampage bunuh 2 kalau Good Side habis),
-  Blight (tulari 1/malam, menang kalau 75% pemain hidup terinfeksi),
+  Doppelgänger (tirukan 1 pemain Malam 1, berubah jadi perannya
+  setelah hidup 1 malam lagi), Serial Killer (bunuh 1 tiap 2 malam,
+  cooldown 1 malam, kebal serangan Werewolf tapi BISA diracun Witch),
+  Blight (tulari 1 tiap 2 malam, menang kalau 90% pemain hidup terinfeksi),
   Survivor (2 lapis perisai otomatis, menang dengan kubu mana pun
   selama masih hidup). Semua efeknya jalan di server
   (lihat `server/server.js`) dan di Mode Demo.
@@ -138,14 +146,17 @@ werewolf-game/
   Cupid / Lover (Malam 1 saja) → Werewolf (pack vote) → Alpha →
   Mirage → Sorcerer → Peramal → Investigator → Serial Killer →
   Dokter (selamatkan dari daftar korban) → Guardian → Witch →
-  Blight. Sheriff menembak kapan saja di luar urutan malam.
+  Blight. Sheriff menembak kapan saja di luar urutan malam
+  (tidak bisa menembak di Malam 1).
   Malam 1: Werewolf belum saling tahu (buta, tidak melihat daftar
   pack). Nama pemain yang sedang beraksi tidak pernah ditampilkan —
   hanya Narator yang melihat aktornya di History.
 - **Veto Wali Kota**: setelah tally voting, Wali Kota memutuskan
   hukuman disetujui atau dibatalkan (kecuali Wali Kota sendiri yang
-  jadi korban). Timer 20 detik = pengaman (fallback: setujui).
-- **Kondisi menang baru**: Blight menang kalau ≥75% pemain hidup
+  jadi korban). Veto hanya 1x sepanjang game; suara Wali Kota
+  dihitung dua hanya kalau voting seri (untuk memecah seri).
+  Timer 20 detik = pengaman (fallback: setujui).
+- **Kondisi menang baru**: Blight menang kalau ≥90% pemain hidup
   terinfeksi; Serial Killer / Lone Wolf / Doppelgänger / Survivor
   menang sendirian kalau tersisa sendiri; Lover mengikuti kubu
   pasangan; Survivor yang masih hidup ikut menang bersama kubu
