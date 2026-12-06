@@ -32,13 +32,13 @@ const ROLES = {
   mayor:        { name: 'Wali Kota',       team: 'village', night: null,       max: 1,  desc: 'Suara dihitung dua hanya saat voting seri. Veto hukuman gantung 1x sepanjang game.' },
   apprentice:   { name: 'Apseer',          team: 'village', night: null,       max: 1,  desc: 'Murid Peramal — jadi Peramal kalau Peramal mati.' },
   mason:        { name: 'Mason',           team: 'village', night: null,       max: 3,  desc: 'Saling tahu sesama Mason sejak awal.' },
-  traitor:      { name: 'Traitor',         team: 'wolf',    night: null,       max: 1,  desc: 'Terbaca Bad Side saat diterawang. Tahu 1 Werewolf sejak Malam 1, mengacaukan diskusi. Tidak ikut membunuh.' },
+  traitor:      { name: 'Traitor',         team: 'wolf',    night: null,       max: 1,  desc: 'Terbaca Bad Side saat diterawang. Tahu 1 Werewolf mulai Malam 2, mengacaukan diskusi. Tidak ikut membunuh.' },
   alpha:        { name: 'Serigala Alpha',  team: 'wolf',    night: 'alpha',    max: 1,  desc: 'Sekali sepanjang game, mulai Malam 2: ubah 1 warga jadi Werewolf. Terbaca Bad Side saat diterawang.' },
   lone:         { name: 'Lone Wolf',       team: 'solo',    night: 'werewolf', max: 1,  desc: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Bad Side saat diterawang.' },
   cub:          { name: 'Wolf Cub',        team: 'wolf',    night: 'werewolf', max: 1,  desc: 'Ikut membunuh bersama Werewolf. Kalau digantung atau ditembak Sheriff, pack murka: malam berikut bunuh 2.' },
   lycan:        { name: 'Lycan',           team: 'village', night: null,       max: 1,  desc: 'Warga biasa, tapi di mata Peramal selalu terbaca Good Side.' },
   tanner:       { name: 'Tanner',          team: 'solo',    night: null,       max: 1,  desc: 'Menang sendirian kalau dikeluarkan lewat voting.' },
-  sheriff:      { name: 'Sheriff',         team: 'village', night: null,       max: 1,  desc: 'Bisa menembak kapan saja (2 peluru se-game). Tidak bisa menembak di Malam 1. Kalau salah menembak Good Side, Sheriff ikut mati.' },
+  sheriff:      { name: 'Sheriff',         team: 'village', night: null,       max: 1,  desc: 'Bisa menembak kapan saja (2 peluru se-game). Tidak bisa menembak di Ronde 1. Kalau salah menembak Good Side, Sheriff ikut mati.' },
   investigator: { name: 'Investigator',    team: 'village', night: 'investigator', max: 1, desc: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar. Rumah Werewolf/Alpha/Serial Killer: tidak ada barang.' },
   castor:       { name: 'Castor',          team: 'village', night: null,       max: 1,  desc: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Werewolf.' },
   pollux:       { name: 'Pollux',          team: 'wolf',    night: null,       max: 1,  desc: 'Saudara jahat Divided Sibling. Tahu siapa Castor. Tidak ikut membunuh.' },
@@ -46,7 +46,7 @@ const ROLES = {
   sorcerer:     { name: 'Sorcerer',        team: 'wolf',    night: 'sorcerer', max: 1,  desc: 'Peramal kubu jahat: mencari Seer. Hasilnya hanya "Seer" atau "Non-Seer". Tidak ikut membunuh.' },
   doppel:       { name: 'Doppelgänger',    team: 'neutral', night: 'doppel',   max: 1,  desc: 'Malam 1 pilih 1 pemain untuk ditiru. Sebelum berubah terbaca Neutral. Kalau target mati, berubah jadi perannya setelah hidup 1 malam lagi.' },
   serial:       { name: 'Serial Killer',   team: 'neutral', night: 'serial',   max: 1,  desc: 'Bunuh 1 pemain tiap 2 malam (cooldown 1 malam). Kebal serangan Werewolf, tapi BISA diracun Witch. Terbaca Neutral.' },
-  blight:       { name: 'Blight',          team: 'neutral', night: 'blight',   max: 1,  desc: 'Tulari 1 pemain tiap 2 malam. Menang otomatis kalau 90% pemain hidup terinfeksi.' },
+  blight:       { name: 'Blight',          team: 'neutral', night: 'blight',   max: 1,  desc: 'Tulari 1 pemain tiap 2 malam. Menang otomatis kalau 90% pemain hidup selain Blight terinfeksi.' },
   survivor:     { name: 'Survivor',        team: 'neutral', night: null,       max: 1,  desc: 'Punya 2 lapis perisai otomatis saat diserang. Menang bersama Good/Bad selama masih hidup di akhir.' },
 };
 const WOLF_ROLES = ['werewolf', 'alpha', 'lone', 'cub']; // peran yang ikut memilih korban (voting pack)
@@ -856,14 +856,14 @@ function hunterShot(room, hunter, targetId) {
   if (!target || !target.alive || target.id === hunter.id) return [];
   return killPlayer(room, target, 'ditembak Pemburu');
 }
-// Sheriff bisa menembak kapan saja saat game berjalan (2 peluru).
+// Sheriff bisa menembak kapan saja mulai Ronde 2 (2 peluru).
 // Kalau salah menembak Good Side, Sheriff ikut mati. Wolf Cub yang
 // ditembak membuat pack murka (malam berikut bunuh 2).
 function sheriffShot(room, player, targetId) {
   if (!['night', 'morning', 'discussion', 'voting'].includes(room.phase)) return { error: 'Tidak bisa menembak sekarang.' };
   if (player.role !== 'sheriff' || !player.alive) return { error: 'Kamu bukan Sheriff yang hidup.' };
   if ((player.bullets || 0) <= 0) return { error: 'Peluru Sheriff sudah habis.' };
-  if (room.round === 1 && room.phase === 'night') return { error: 'Sheriff belum bisa menembak di Malam 1.' };
+  if (room.round === 1) return { error: 'Sheriff belum bisa menembak di Ronde 1.' };
   const target = room.players.get(targetId);
   if (!target || !target.alive || target.id === player.id) return { error: 'Target tidak valid.' };
   player.bullets--;
@@ -1152,11 +1152,11 @@ function narratorNext(room) {
 function checkWin(room) {
   const alive = alivePlayers(room);
   if (!alive.length) return { winner: 'village', text: 'Tidak ada yang tersisa.' };
-  // Blight menang kalau >=90% pemain hidup terinfeksi (nerf 2026-12-06: dulu 75%).
+  // Blight menang kalau >=90% pemain hidup selain Blight terinfeksi (nerf 2026-12-06: dulu 75% dari semua yang hidup; penyebut dikecualikan Blight sendiri).
   const blight = alive.find(p => p.role === 'blight');
   if (blight && alive.length > 0) {
     const infectedAlive = alive.filter(p => p.infected).length;
-    if (infectedAlive >= Math.ceil(alive.length * 0.90)) return { winner: 'blight', text: `Blight (${blight.name}) menang! ${infectedAlive} dari ${alive.length} pemain hidup sudah terinfeksi wabah.` };
+    if (infectedAlive >= Math.ceil((alive.length - 1) * 0.90)) return { winner: 'blight', text: `Blight (${blight.name}) menang! ${infectedAlive} dari ${alive.length} pemain hidup sudah terinfeksi wabah.` };
   }
   // Serial Killer sendirian.
   if (alive.length === 1 && alive[0].role === 'serial') return { winner: 'serial', text: `Serial Killer (${alive[0].name}) menang sendirian.` };

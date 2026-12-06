@@ -53,7 +53,7 @@ werewolf-game/
   (terbaca Bad, menang tetap solo), Wolf Cub (digantung atau ditembak
   Sheriff → pack murka, malam berikut bunuh 2), Lycan (terbaca Good), Tanner,
   Sheriff (tembak kapan saja mulai Ronde 2, 2 peluru; tidak bisa
-  menembak di Malam 1; salah tembak Good Side ikut mati),
+  menembak di Ronde 1; salah tembak Good Side ikut mati),
   Investigator (petunjuk barang samar), Castor & Pollux
   (saudara Divided Sibling; Castor kebal serangan Werewolf), Mirage
   (balik hasil terawangan, tiap 2 malam, max 2x se-game), Sorcerer (cari Seer:
@@ -62,7 +62,7 @@ werewolf-game/
   Doppelgänger (tirukan 1 pemain Malam 1, berubah jadi perannya
   setelah hidup 1 malam lagi), Serial Killer (bunuh 1 tiap 2 malam,
   cooldown 1 malam, kebal serangan Werewolf tapi BISA diracun Witch),
-  Blight (tulari 1 tiap 2 malam, menang kalau 90% pemain hidup terinfeksi),
+  Blight (tulari 1 tiap 2 malam, menang kalau 90% pemain hidup selain Blight terinfeksi),
   Survivor (2 lapis perisai otomatis, menang dengan kubu mana pun
   selama masih hidup). Semua efeknya jalan di server
   (lihat `server/server.js`) dan di Mode Demo.
@@ -147,7 +147,7 @@ werewolf-game/
   Mirage → Sorcerer → Peramal → Investigator → Serial Killer →
   Dokter (selamatkan dari daftar korban) → Guardian → Witch →
   Blight. Sheriff menembak kapan saja di luar urutan malam
-  (tidak bisa menembak di Malam 1).
+  (tidak bisa menembak di Ronde 1).
   Malam 1: Werewolf belum saling tahu (buta, tidak melihat daftar
   pack). Nama pemain yang sedang beraksi tidak pernah ditampilkan —
   hanya Narator yang melihat aktornya di History.
@@ -156,7 +156,7 @@ werewolf-game/
   jadi korban). Veto hanya 1x sepanjang game; suara Wali Kota
   dihitung dua hanya kalau voting seri (untuk memecah seri).
   Timer 20 detik = pengaman (fallback: setujui).
-- **Kondisi menang baru**: Blight menang kalau ≥90% pemain hidup
+- **Kondisi menang baru**: Blight menang kalau ≥90% pemain hidup selain Blight
   terinfeksi; Serial Killer / Lone Wolf / Doppelgänger / Survivor
   menang sendirian kalau tersisa sendiri; Lover mengikuti kubu
   pasangan; Survivor yang masih hidup ikut menang bersama kubu
