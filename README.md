@@ -275,11 +275,3 @@ terbaca browser. Satu-satunya cara yang benar adalah file
 cd server && npm install && npm start   # http://localhost:8080/health
 # lalu buka client/index.html dan isi config.js dengan ws://localhost:8080
 ```
-
-## Biaya (perkiraan, tier gratis)
-
-- Vercel Hobby: gratis, bandwidth 100 GB/bulan.
-- Railway: trial $5, setelah itu pay-as-you-go; server ini
-  kecil (satu proses Node, state di memori) — untuk game
-  sesekali bersama teman, biayanya mendekati nol.
-- Cloudflare: gratis.
