@@ -731,3 +731,14 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 .guide-faction{display:inline-block;background:rgba(139,92,246,.25);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:#e9d5ff}
 .guide-how h3{margin:20px 0 8px}
 @media (max-width:520px){.guide-grid{grid-template-columns:repeat(2,1fr)}.guide-teaser{flex-direction:column;align-items:stretch}.guide-teaser button{width:100%}}
+
+/* ---- Patch 2026-12-13: giliran bicara, pembelaan, eksekusi ---- */
+#discuss-box .row,#execution-box .row{display:flex;gap:8px;flex-wrap:wrap}
+#discuss-box .row button,#execution-box .row button{flex:1 1 140px;width:auto;min-width:0}
+#discuss-text{font-size:16px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+#discuss-queue{overflow-wrap:anywhere;line-height:1.5}
+#defense-box,#execution-box{background:rgba(255,255,255,.05);border:1px solid var(--line-soft);border-radius:14px;padding:14px;margin:12px 0}
+#defense-box h3,#execution-box h3{margin:0 0 6px}
+#defense-box button{width:100%}
+#btn-abstain:disabled{opacity:.45}
+@media (max-width:520px){#discuss-box .row button,#execution-box .row button{flex:1 1 100%}}

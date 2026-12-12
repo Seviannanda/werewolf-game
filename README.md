@@ -50,8 +50,8 @@ werewolf-game/
   Murid Peramal, Tukang Batu, Pengkhianat (terbaca Pihak Jahat, tahu 1
   Serigala), Alpha (ubah 1 warga mulai Malam 2, terbaca Pihak Jahat),
   Serigala Tunggal
-  (terbaca Pihak Jahat, menang tetap solo), Anak Serigala (digantung atau ditembak
-  Polisi → pack murka, malam berikut bunuh 2), Lycan (terbaca Pihak Baik), Tukang Kulit,
+  (terbaca Pihak Jahat, menang tetap solo), Serigala Murka (digantung atau ditembak
+  Polisi → pack murka, malam berikut bunuh 2), Lycan (terbaca Pihak Baik), Badut,
   Polisi (tembak kapan saja mulai Ronde 2, 2 peluru; tidak bisa
   menembak di Ronde 1; salah tembak Pihak Baik ikut mati),
   Penyelidik (petunjuk barang samar), Castor & Pollux
@@ -83,20 +83,20 @@ werewolf-game/
   SEMUA langkah malam punya timer sendiri — Peniru, Cupid, Kekasih,
   Serigala, Alpha, Fatamorgana, Penyihir Jahat, Peramal, Penyelidik,
   Pembunuh Berantai, Dokter, Penjaga, Penyihir, Wabah — plus Voting.
-  Diskusi terpisah 1–3 menit. Preset: Kilat / Normal / Santai.
+  Diskusi terpisah 1–5 menit, pembelaan kandidat 30–90 detik (default 60). Preset: Kilat / Normal / Santai.
   Tampilan lobby sederhana: preset + 3 slider (Malam = semua peran
   malam sekaligus, Voting, Diskusi); detail per peran ada di balik
   tombol "Detail per peran". Mengubah satu slider detail membuat
   preset jadi Custom.
-- **Chat 2 kanal**: Chat Desa untuk semua, Chat Serigala (tema merah
+- **Chat 2 kanal**: Chat Desa (semua pemain) untuk semua, Chat Serigala (tema merah
   gelap) hanya untuk tim Serigala — dan Narator, yang memantau
   percakapan pack sebagai moderator. Narator mengirim pengumuman
   dengan badge emas di kedua kanal; warga tidak pernah melihat
   tab Serigala maupun isinya.
 - **Voting pack Serigala (mayoritas)**: tiap malam, semua serigala
-  hidup (Serigala, Alpha, Serigala Tunggal, Anak Serigala — Pengkhianat tidak ikut) memberi
+  hidup (Serigala, Alpha, Serigala Tunggal, Serigala Murka — Pengkhianat tidak ikut) memberi
   vote 1 korban (2 korban saat Bulan Purnama, atau saat pack murka
-  karena Anak Serigala mati) lewat picker dua langkah
+  karena Serigala Murka mati) lewat picker dua langkah
   (pilih dulu, lalu ✅ Konfirmasi — bisa diubah sebelum semua vote
   masuk). Tally live hanya terlihat di dalam pack. Suara terbanyak
   menang; kalau semua serigala sudah vote langsung dihitung, kalau
@@ -108,7 +108,7 @@ werewolf-game/
   bukan pemain: tidak dihitung di slot 6–40, tidak dapat peran, tidak
   bisa mati / vote. Narator melihat dashboard semua peran, tally vote
   pack, dan tally voting siang. Narator yang klik tombol **▶ Lanjut**
-  untuk memajukan fase (Event → Malam → Pagi → Diskusi → Voting →
+  untuk memajukan fase (Event → Malam → Pagi → Diskusi → Voting → Pembelaan → Eksekusi →
   Hasil → Ronde berikut), dengan naskah yang disarankan tiap fase untuk
   dibacakan di WA call / Discord. Mode Narator juga ada di Mode Demo:
   centang di Lobby demo, semua pemain jadi bot, dan Narator menguji
@@ -132,7 +132,7 @@ werewolf-game/
   Kekasih, Alpha, Fatamorgana, Penyihir Jahat, Penyelidik, Pembunuh Berantai,
   Wabah, Penjaga, Pemburu, Polisi, veto Wali Kota, Peniru,
   event (manual / acak), korban pagi, dan voting siang (siapa vote
-  siapa, total, abstain). Tiap ronde ada kalimat cerita siap baca
+  siapa, total, Skip, pembelaan, keputusan eksekusi, cooldown). Tiap ronde ada kalimat cerita siap baca
   yang disarankan, dengan tombol **📋 Salin naskah** (copy untuk
   WA / Discord) dan **📢 Umumkan ke desa** (kirim sebagai pengumuman
   Narator berbadge emas). History tercatat di Mode Demo (aksi bot)
@@ -157,6 +157,34 @@ werewolf-game/
 - **Room (ruang tunggu)**: setelah host selesai atur setting, semua pemain masuk Room — kartu pemain dalam grid (bukan daftar memanjang), masing-masing harus menekan **Siap**, dan ada tombol **📖 Lihat Panduan** yang membuka popup Panduan Role & Event (28 peran • 13 event — bisa dicari, difilter per faksi, dan diklik untuk lihat detail) supaya pemain baru tidak bingung, tanpa daftar panjang di halaman. Tombol Bagi Peran baru aktif kalau semua sudah Siap; lalu ada animasi bagi kartu (tiap kartu berubah jadi "?"). Setelah itu tiap pemain **membalik kartunya sendiri** untuk melihat perannya — kartu pemain lain terkunci dan tidak pernah menampilkan peran mereka, server pun hanya mengirim peranmu sendiri. Kalau sudah melihat peranmu, host menekan **▶ Main** dan Ronde 1 dimulai.
 - **Game ringkas**: layar game berupa grid kotak pemain (bukan daftar memanjang) — **hijau = hidup, merah = mati**. Peranmu menempel di kotakmu sendiri: ketuk kotaknya untuk membalik kartu (animasi koin berputar) dan melihat peranmu lagi. Header besar hanya di homepage; di Lobby / Room / Game hanya ada header kecil 🐺 Werewolf di pojok kiri atas.
 
+- **Diskusi anti dominasi (patch 2026-12-13)**: host memilih Mode
+  Diskusi **Bergiliran** (default) atau **Bebas**. Bergiliran tahap 1:
+  pernyataan bergiliran — tiap pemain hidup bicara satu-satu sesuai
+  urutan join, yang mulai berputar tiap ronde, 45/30/20 detik per
+  orang menurut jumlah pemain, tombol Selesai/Lewati. Tahap 2: debat
+  terbuka memakai timer Diskusi (1–5 menit) dengan antrian
+  ✋ Minta giliran, maks 45 detik per giliran, antri lagi dari belakang.
+  Yang tidak dapat giliran mute dulu di voice (website tidak bisa
+  mute Discord).
+- **Voting Skip + cooldown**: Skip menggantikan Abstain. Skip menang
+  hanya kalau suaranya melebihi kandidat teratas (seri = kandidat
+  lanjut); kalau Skip menang, besok Skip dikunci untuk semua orang.
+  Tidak milih sampai timer habis = Skip saat Skip tersedia, suara
+  hangus saat Skip cooldown. Cooldown hanya selesai setelah ada
+  kandidat terpilih; seri/tidak ada kandidat/Festival Desa membuat
+  cooldown lanjut.
+- **Pembelaan + Keputusan Eksekusi**: kandidat terpilih membela diri
+  (default 60 detik, host atur 30–90), lalu desa voting **Gantung vs
+  Selamatkan** (kandidat ikut voting; Selamatkan menang hanya kalau
+  suaranya melebihi Gantung; seri/tidak ada suara = Gantung). Kalau
+  Selamatkan menang, eksekusi berikutnya Selamatkan cooldown. Veto
+  Wali Kota 1x hanya muncul setelah hasil Gantung.
+- **Kondisi menang Pihak Jahat (setting host)**: **Paritas** (default,
+  Serigala menang saat jumlahnya sama dengan Warga) atau **Habisi
+  Semua Good** (hardcore, Serigala menang hanya kalau tidak ada
+  Pihak Baik yang hidup; Netral tidak menghalangi).
+- **Rename peran**: peran cub menjadi **Serigala Murka**, peran
+  tanner menjadi **Badut** (hanya nama tampilan, skill sama).
 - **13 event malam** (8 lama + 5 baru): Bulan Purnama, Kabut Tebal,
   Gerhana Bulan, Anjing Desa Menggonggong, Badai Petir, Wabah,
   Pasar Gelap, Malam Sunyi, **Bulan Darah** (hasil terawangan
@@ -251,7 +279,7 @@ terbaca browser. Satu-satunya cara yang benar adalah file
    voting → yang terbanyak dikeluarkan, perannya dibuka.
 6. Ulangi sampai: Warga menang (semua tim Serigala habis),
    Serigala menang (jumlahnya sama dengan Warga), atau ada
-   pemenang solo (Tukang Kulit / Serigala Tunggal / sepasang kekasih).
+   pemenang solo (Badut / Serigala Tunggal / sepasang kekasih).
    Saat game selesai, layar akhir menampilkan banner pemenang DAN
    mengungkap peran SEMUA pemain (nama + peran + badge kubu
    Pihak Baik / Pihak Jahat / Netral). Selama game berjalan peran

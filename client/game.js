@@ -7,10 +7,10 @@ const ROLES = {
   werewolf: 'Serigala', villager: 'Warga', seer: 'Peramal', doctor: 'Dokter', witch: 'Penyihir',
   hunter: 'Pemburu', cupid: 'Cupid', mayor: 'Wali Kota', apprentice: 'Murid Peramal',
   mason: 'Tukang Batu', traitor: 'Pengkhianat', alpha: 'Alpha', lone: 'Serigala Tunggal',
-  lycan: 'Lycan', tanner: 'Tukang Kulit', guardian: 'Penjaga', sheriff: 'Polisi',
+  lycan: 'Lycan', tanner: 'Badut', guardian: 'Penjaga', sheriff: 'Polisi',
   investigator: 'Penyelidik', castor: 'Castor', pollux: 'Pollux', mirage: 'Fatamorgana',
   sorcerer: 'Penyihir Jahat', doppel: 'Peniru', serial: 'Pembunuh Berantai',
-  blight: 'Wabah', survivor: 'Penyintas', lover: 'Kekasih', cub: 'Anak Serigala',
+  blight: 'Wabah', survivor: 'Penyintas', lover: 'Kekasih', cub: 'Serigala Murka',
 };
 const ROLE_FACTION = {
   werewolf: 'bad', villager: 'good', seer: 'good', doctor: 'good', guardian: 'good',
@@ -28,10 +28,10 @@ const TIMER_DEFS = [
   ['investigator', 'Penyelidik kunjungi rumah', 20], ['serial', 'Pembunuh Berantai pilih mangsa', 20],
   ['doctor', 'Dokter lindungi', 20], ['guardian', 'Penjaga lindungi', 20],
   ['witch', 'Penyihir pakai ramuan', 20], ['blight', 'Wabah tulari', 20],
-  ['voting', 'Voting', 30], ['discussion', 'Diskusi (detik)', 120],
+  ['voting', 'Voting', 30], ['discussion', 'Diskusi (detik)', 120], ['defense', 'Pembelaan kandidat', 60],
 ];
 // Kunci timer langkah malam (semua TIMER_DEFS kecuali Voting & Diskusi).
-const NIGHT_TIMER_KEYS = TIMER_DEFS.filter(([k]) => k !== 'voting' && k !== 'discussion').map(([k]) => k);
+const NIGHT_TIMER_KEYS = TIMER_DEFS.filter(([k]) => !['voting', 'discussion', 'defense'].includes(k)).map(([k]) => k);
 const EVENTS = {
   bulan_purnama: 'Bulan Purnama — Serigala pilih 2 korban.',
   kabut: 'Kabut Tebal — voting anonim.', gerhana: 'Gerhana Bulan — Serigala & Peramal tidak beraksi.',
@@ -120,6 +120,7 @@ function sfxTick(s) {
     if (s.phase === 'night') sfxPlay('night'); // masuk fase malam — jangkrik, sangat pelan
     else if (s.phase === 'morning' && deaths > 0) sfxPlay('attack'); // pagi ada korban
     else if (s.phase === 'discussion') sfxPlay('bellDiscuss');
+    else if (s.phase === 'defense' || s.phase === 'execution') sfxPlay('bellVote');
     else if (s.phase === 'voting') sfxPlay('bellVote');
     else if (s.phase === 'ended' && s.winner) sfxPlay(sfxDidIWin(s) ? 'win' : 'lose');
   }
@@ -138,7 +139,7 @@ let seerChecks = {}; // id pemain -> {name, faction, isWolf, isMayor, roleName} 
 let sorcererChecks = {}; // id -> {name, isSeer} — hanya Sorcerer
 let investigatorChecks = {}; // id -> {name, clue} — hanya Investigator
 let seerFlipped = new Set();
-let chatTab = 'village'; // 'village' = Chat Desa (semua), 'wolf' = Chat Werewolf (hanya tim Werewolf)
+let chatTab = 'village'; // 'village' = Chat Desa (semua pemain), 'wolf' = Chat Werewolf (hanya tim Werewolf)
 
 // ---- Two-step target confirm (2026-12-05) ----
 // Klik pemain hanya MENANDAI pilihan (highlight); pilihan baru dikirim
@@ -278,7 +279,7 @@ function demoApplyNightPick(step, ids, skipped) {
   err('');
   demo.awaiting = null; demo.nightStepIndex++; demoNextNightStep();
 }
-let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { doppel: 20, cupid: 20, lover: 20, werewolf: 30, alpha: 20, mirage: 20, sorcerer: 20, seer: 20, investigator: 20, serial: 20, doctor: 20, guardian: 20, witch: 20, blight: 20, voting: 30, discussion: 120 }, narratorMode: false, eventMode: 'random' };
+let settings = { preset: 'klasik', manual: false, roleCounts: {}, timers: { doppel: 20, cupid: 20, lover: 20, werewolf: 30, alpha: 20, mirage: 20, sorcerer: 20, seer: 20, investigator: 20, serial: 20, doctor: 20, guardian: 20, witch: 20, blight: 20, voting: 30, discussion: 120, defense: 60 }, narratorMode: false, eventMode: 'random', discussionMode: 'bergiliran', badWinMode: 'paritas' };
 let isNarrator = false; // true kalau koneksi ini adalah Narator (bukan pemain)
 let narrTab = 'script'; // tab aktif Panel Narator: 'script' | 'history' | 'roles'
 
@@ -286,7 +287,7 @@ function setTopPhase(t) { const el = $('tb-phase'); if (el) el.textContent = t |
 // Warna background mengikuti fase, transisi halus 1 detik di CSS:
 // malam = biru gelap, pagi/diskusi/voting/akhir = oranye hangat.
 function setPhaseBg(phase) {
-  const day = ['morning', 'discussion', 'voting', 'tally', 'ended'].includes(phase);
+  const day = ['morning', 'discussion', 'voting', 'defense', 'execution', 'veto', 'tally', 'ended'].includes(phase);
   document.body.classList.toggle('phase-day', day);
   document.body.classList.toggle('phase-night', !day);
 }
@@ -344,7 +345,7 @@ function updateChatTabs() {
   if (villageBtn) villageBtn.classList.toggle('active', chatTab === 'village');
   if (!canSeeWolf && chatTab === 'wolf') chatTab = 'village';
   const title = $('chat-title');
-  if (title) title.textContent = chatTab === 'wolf' ? ((isNarrator || (demo && demo.narrator)) ? '🐺 Chat Serigala — Narator memantau' : '🐺 Chat Serigala — hanya tim Serigala') : '🏡 Chat Desa';
+  if (title) title.textContent = chatTab === 'wolf' ? ((isNarrator || (demo && demo.narrator)) ? '🐺 Chat Serigala — Narator memantau' : '🐺 Chat Serigala — hanya tim Serigala') : '🏡 Chat Desa (semua pemain)';
   const drawer = $('chat-drawer');
   if (drawer) drawer.classList.toggle('ww', chatTab === 'wolf');
   const fab = $('btn-chat-fab');
@@ -730,9 +731,9 @@ function syncPresetFromManual() {
   if (sel) sel.value = 'custom';
 }
 const TIMER_PRESETS = {
-  kilat: { doppel: 10, cupid: 10, lover: 10, werewolf: 10, alpha: 10, mirage: 10, sorcerer: 10, seer: 10, investigator: 10, serial: 10, doctor: 10, guardian: 10, witch: 10, blight: 10, voting: 15, discussion: 60 },
-  normal: { doppel: 20, cupid: 20, lover: 20, werewolf: 30, alpha: 20, mirage: 20, sorcerer: 20, seer: 20, investigator: 20, serial: 20, doctor: 20, guardian: 20, witch: 20, blight: 20, voting: 30, discussion: 120 },
-  santai: { doppel: 30, cupid: 30, lover: 30, werewolf: 45, alpha: 30, mirage: 30, sorcerer: 30, seer: 30, investigator: 30, serial: 30, doctor: 30, guardian: 30, witch: 30, blight: 30, voting: 60, discussion: 180 },
+  kilat: { doppel: 10, cupid: 10, lover: 10, werewolf: 10, alpha: 10, mirage: 10, sorcerer: 10, seer: 10, investigator: 10, serial: 10, doctor: 10, guardian: 10, witch: 10, blight: 10, voting: 15, discussion: 60, defense: 30 },
+  normal: { doppel: 20, cupid: 20, lover: 20, werewolf: 30, alpha: 20, mirage: 20, sorcerer: 20, seer: 20, investigator: 20, serial: 20, doctor: 20, guardian: 20, witch: 20, blight: 20, voting: 30, discussion: 120, defense: 60 },
+  santai: { doppel: 30, cupid: 30, lover: 30, werewolf: 45, alpha: 30, mirage: 30, sorcerer: 30, seer: 30, investigator: 30, serial: 30, doctor: 30, guardian: 30, witch: 30, blight: 30, voting: 60, discussion: 180, defense: 90 },
 };
 function effectiveRoleCounts() {
   const n = lobbyPlayerCount();
@@ -781,6 +782,8 @@ function showLocalLobby(mode, code, isHost) {
   setLobbyCountUI(mode === 'demo' ? demoPlayerCount : expectedPlayers);
   const presetSel = $('preset'); if (presetSel) presetSel.value = settings.preset;
   const manualBox = $('manual'); if (manualBox) manualBox.checked = !!settings.manual;
+  const dmSel = $('discussion-mode'); if (dmSel) dmSel.value = settings.discussionMode || 'bergiliran';
+  const bwSel = $('bad-win-mode'); if (bwSel) bwSel.value = settings.badWinMode || 'paritas';
   $('host-controls').classList.toggle('hidden', isHost === false);
   $('btn-start').textContent = mode === 'demo' ? '▶️ Mulai Demo' : '▶️ Mulai Game';
   renderLobbyPlayers([{ name: myName, isHost: !!isHost, connected: true }]);
@@ -835,10 +838,10 @@ function updateLobbyMeta() {
   if (v) { v.textContent = check.msg; v.classList.toggle('bad', check.bad); }
   if (tot) { tot.textContent = settings.manual ? `Total peran: ${total} / ${n}` : ''; tot.classList.toggle('hidden', !settings.manual); tot.classList.toggle('bad', check.bad); }
   const t = settings.timers;
-  let round = t.discussion + t.voting;
+  let round = t.discussion + t.voting + (t.defense || 60);
   // Estimasi ronde: jumlahkan timer tiap langkah malam yang perannya ada.
   for (const [k] of TIMER_DEFS) {
-    if (k === 'voting' || k === 'discussion') continue;
+    if (['voting', 'discussion', 'defense'].includes(k)) continue;
     if (check.counts[k]) round += t[k] || 0;
   }
   const fmt = s => `${Math.floor(s / 60)} mnt ${s % 60} dtk`;
@@ -879,7 +882,7 @@ $('btn-demo').onclick = () => { myName = $('name').value.trim() || 'Kamu'; err('
 function renderTimers() {
   $('timers').innerHTML = TIMER_DEFS.map(([k, label, def]) => {
     const v = settings.timers[k] != null ? settings.timers[k] : def;
-    const max = k === 'discussion' ? 180 : 60, min = k === 'discussion' ? 60 : 5;
+    const max = k === 'discussion' ? 300 : k === 'defense' ? 90 : 60, min = k === 'discussion' ? 60 : k === 'defense' ? 30 : 5;
     return `<div class="timer-row timer-setting"><span class="timer-label">${label}</span><input type="range" min="${min}" max="${max}" step="5" value="${v}" data-timer="${k}"><b class="timer-value">${v} dtk</b></div>`;
   }).join('');
   document.querySelectorAll('[data-timer]').forEach(el => el.oninput = () => {
@@ -1022,6 +1025,18 @@ $('manual').onchange = e => {
 const eventModeSel = $('event-mode');
 if (eventModeSel) eventModeSel.onchange = e => {
   settings.eventMode = e.target.value === 'manual' ? 'manual' : 'random';
+  updateLobbyMeta();
+  if (ws) send({ type: 'update_settings', settings });
+};
+const discussionModeSel = $('discussion-mode');
+if (discussionModeSel) discussionModeSel.onchange = e => {
+  settings.discussionMode = e.target.value === 'bebas' ? 'bebas' : 'bergiliran';
+  updateLobbyMeta();
+  if (ws) send({ type: 'update_settings', settings });
+};
+const badWinModeSel = $('bad-win-mode');
+if (badWinModeSel) badWinModeSel.onchange = e => {
+  settings.badWinMode = e.target.value === 'habisi' ? 'habisi' : 'paritas';
   updateLobbyMeta();
   if (ws) send({ type: 'update_settings', settings });
 };
@@ -1366,6 +1381,9 @@ function onServer(s) {
   if (s.settings) {
     if (typeof s.settings.narratorMode === 'boolean') settings.narratorMode = s.settings.narratorMode;
     if (s.settings.eventMode) settings.eventMode = s.settings.eventMode;
+    if (s.settings.discussionMode) settings.discussionMode = s.settings.discussionMode;
+    if (s.settings.badWinMode) settings.badWinMode = s.settings.badWinMode;
+    if (s.settings.timers) settings.timers = { ...settings.timers, ...s.settings.timers };
   }
   if (s.phase === 'lobby') {
     lobbyMode = 'multi'; roomMode = null;
@@ -1559,8 +1577,10 @@ function renderPhaseMsgMulti(s, me, myTurn) {
     else setPM('🌙 Malam — tunggu giliranmu', 'Peran lain sedang beraksi dalam gelap…');
   }
   else if (s.phase === 'morning') setPM(`🌅 Pagi Hari — Ronde ${s.round}`, 'Lihat hasil semalam di Pesan terakhir.');
-  else if (s.phase === 'discussion') setPM(`💬 Diskusi — Ronde ${s.round}`, 'Baca chat, lalu lanjut ke voting.');
-  else if (s.phase === 'voting') setPM(`🗳️ Voting — Ronde ${s.round}`, 'Pilih 1 pemain atau Abstain, lalu kunci votemu.');
+  else if (s.phase === 'discussion') setPM(`💬 Diskusi — Ronde ${s.round}`, s.discussion && s.discussion.stage === 'statements' ? `Pernyataan bergiliran — sekarang giliran ${s.discussion.currentName || '...'}. Yang lain mute dulu di voice.` : s.discussion && s.discussion.stage === 'debate' ? 'Debat terbuka — angkat tangan untuk minta giliran.' : 'Diskusi bebas — bicaralah sebelum voting.');
+  else if (s.phase === 'voting') setPM(`🗳️ Voting — Ronde ${s.round}`, s.skipCooldown ? 'Skip lagi cooldown — wajib memilih pemain.' : 'Pilih 1 pemain atau Skip, lalu kunci votemu.');
+  else if (s.phase === 'defense') setPM('🛡️ Pembelaan', `${s.pendingOut ? s.pendingOut.name : 'Kandidat'} membela diri. Dengarkan dulu.`);
+  else if (s.phase === 'execution') setPM('⚖️ Keputusan Eksekusi', s.saveCooldown ? 'Selamatkan lagi cooldown — hanya bisa Gantung.' : 'Gantung atau Selamatkan?');
   else if (s.phase === 'tally') setPM('📊 Hasil voting', 'Suara sedang dihitung.');
   else if (s.phase === 'veto') setPM('👑 Veto Wali Kota', (me && me.role === 'mayor' && me.alive) ? 'Kamu Wali Kota — putuskan di kotak veto di bawah.' : 'Menunggu Wali Kota memutuskan veto…');
   else if (s.phase === 'event') setPM('🎲 Event malam ini', 'Baca kartu Event di atas. Narator memilih event.');
@@ -1751,7 +1771,7 @@ function renderGame(s) {
   // Kartu giliran malam tampil untuk setiap giliran — giliran user
   // (dengan picker di bawah) maupun giliran bot/pemain lain.
   renderNightTurn(s, myTurn);
-  setTopPhase(`Ronde ${s.round} • ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`);
+  setTopPhase(`Ronde ${s.round} • ${{ lobby: 'Lobby', night: '🌙 Malam', morning: '🌅 Pagi', discussion: '💬 Diskusi', voting: '🗳️ Voting', defense: '🛡️ Pembelaan', execution: '⚖️ Eksekusi', veto: '👑 Veto', tally: 'Hasil voting', ended: 'Selesai' }[s.phase] || s.phase}`);
   if (myTurn) {
     // Penyihir multiplayer: dua kotak terpisah (Heal / Racun) — lihat renderWitchMulti.
     if (s.nightStep === 'witch' && !demo) { renderWitchMulti(s, me); }
@@ -1872,7 +1892,80 @@ function renderMirageMulti(s, me) {
   // Multiplayer: kartu #phase-msg di bawah info-pair. Di demo, kartu ini
   // diisi oleh demoShowWait (dan tidak disentuh di sini).
   if (!demo) renderPhaseMsgMulti(s, me, myTurn);
-  // Voting — TIDAK wajib. User memilih target (atau Abstain), lalu
+  // Diskusi siang: Bebas / Pernyataan bergiliran / Debat terbuka antri.
+  const dbx = $('discuss-box');
+  if (dbx) {
+    const showDiscuss = s.phase === 'discussion';
+    dbx.classList.toggle('hidden', !showDiscuss);
+    if (showDiscuss) {
+      const d = s.discussion || { stage: 'bebas', queue: [] };
+      const title = $('discuss-title'), text = $('discuss-text'), queueEl = $('discuss-queue');
+      const doneBtn = $('btn-speaker-done'), raiseBtn = $('btn-raise-hand'), nextBtn = $('btn-discuss-next');
+      const isCurrent = !!(me && d.currentId === me.id);
+      const canSkipSpeaker = !!(me && (isCurrent || me.isHost || me.isNarrator));
+      if (d.stage === 'statements') {
+        if (title) title.textContent = '🎤 Pernyataan bergiliran';
+        if (text) text.textContent = `🎤 Giliran ${d.currentName || '...'} bicara${d.nextName ? ` — berikutnya ${d.nextName}` : ''}. Yang lain mute dulu di voice.`;
+        if (queueEl) queueEl.textContent = `Urutan: ${(d.order || []).map((o, i) => (i === d.index ? '▶ ' : '') + o.name).join(' → ')}`;
+      } else if (d.stage === 'debate') {
+        if (title) title.textContent = '💬 Debat terbuka';
+        if (text) text.textContent = d.currentName ? `🎤 Giliran ${d.currentName} bicara (maks 45 dtk). Yang lain mute dulu di voice.` : 'Belum ada yang bicara — klik ✋ Minta giliran untuk mulai.';
+        if (queueEl) queueEl.textContent = d.queue && d.queue.length ? `Antrian: ${d.queue.map(q => q.name).join(' → ')}` : 'Antrian kosong.';
+      } else {
+        if (title) title.textContent = '💬 Diskusi bebas';
+        if (text) text.textContent = demo ? 'Baca chat bot, lalu lanjut ke voting kalau sudah siap.' : 'Diskusi bebas — bicaralah sebelum voting.';
+        if (queueEl) queueEl.textContent = '';
+      }
+      if (doneBtn) {
+        doneBtn.classList.toggle('hidden', !(d.stage !== 'bebas' && d.currentId && canSkipSpeaker));
+        doneBtn.textContent = isCurrent ? '✅ Selesai bicara' : '⏭ Lewati pembicara';
+        doneBtn.onclick = () => { if (demo) demoSpeakerDone(); else if (me && me.isNarrator) send({ type: 'speaker_skip' }); else send({ type: 'speaker_done' }); };
+      }
+      if (raiseBtn) {
+        const inQueue = !!(me && (d.queue || []).some(q => q.id === me.id));
+        raiseBtn.classList.toggle('hidden', !(d.stage === 'debate' && me && me.alive && !me.isNarrator));
+        raiseBtn.disabled = isCurrent || inQueue;
+        raiseBtn.textContent = isCurrent ? '🎤 Kamu sedang bicara' : inQueue ? '✋ Sudah antri' : '✋ Minta giliran';
+        raiseBtn.onclick = () => { if (demo) demoRaiseHand(); else send({ type: 'raise_hand' }); };
+      }
+      if (nextBtn) {
+        // Multiplayer: hanya host yang bisa mengakhiri diskusi lebih awal
+        // (Narator pakai Lanjut di panel). Demo: user/Narator lewat panel.
+        const canNext = demo ? !demo.narrator : !!(me && me.isHost && !me.isNarrator);
+        nextBtn.classList.toggle('hidden', !canNext);
+        nextBtn.onclick = () => { if (demo) demoStartVoting(); else send({ type: 'narrator_next' }); };
+        // Host multiplayer memakai narrator_next? Server hanya menerima itu
+        // dari Narator — host memakai pesan khusus di bawah.
+        if (!demo) nextBtn.onclick = () => send({ type: 'host_next' });
+      }
+    }
+  }
+  // Pembelaan kandidat.
+  const defBox = $('defense-box');
+  if (defBox) {
+    defBox.classList.toggle('hidden', s.phase !== 'defense');
+    if (s.phase === 'defense' && s.pendingOut) {
+      $('defense-text').textContent = `🛡️ ${s.pendingOut.name} terpilih dengan ${s.pendingOut.votes} suara dan sedang membela diri.`;
+      const db = $('btn-defense-done');
+      const canDone = !!(me && (me.id === s.pendingOut.id || me.isHost || me.isNarrator));
+      if (db) { db.classList.toggle('hidden', !canDone); db.textContent = me && me.id === s.pendingOut.id ? '✅ Selesai membela diri' : '⏭ Akhiri pembelaan'; db.onclick = () => { if (demo) demoDefenseDone(); else send({ type: 'defense_done' }); }; }
+    }
+  }
+  // Keputusan eksekusi Gantung vs Selamatkan.
+  const execBox = $('execution-box');
+  if (execBox) {
+    execBox.classList.toggle('hidden', s.phase !== 'execution');
+    if (s.phase === 'execution' && s.pendingOut) {
+      $('execution-text').textContent = `⚖️ ${s.pendingOut.name} sudah membela diri. Desa memutuskan: Gantung atau Selamatkan?${s.saveCooldown ? ' Selamatkan lagi cooldown hari ini.' : ''}`;
+      const myExec = demo ? (demo.executionVotes || {})[me && me.id] : (s.executionVotes || {})[me && me.id];
+      const canExec = !!(me && me.alive && !me.isNarrator && !myExec);
+      const hb = $('btn-exec-hang'), sb = $('btn-exec-save'), es = $('execution-status');
+      if (hb) { hb.disabled = !canExec; hb.onclick = () => { if (demo) demoCastExecution('gantung'); else send({ type: 'execution_vote', choice: 'gantung' }); }; }
+      if (sb) { sb.disabled = !canExec || !!s.saveCooldown; sb.textContent = s.saveCooldown ? '🕊️ Selamatkan (cooldown)' : '🕊️ Selamatkan'; sb.onclick = () => { if (demo) demoCastExecution('selamatkan'); else send({ type: 'execution_vote', choice: 'selamatkan' }); }; }
+      if (es) es.textContent = myExec ? `✅ Kamu memilih ${myExec === 'selamatkan' ? 'Selamatkan' : 'Gantung'}.` : (me && me.isNarrator ? 'Narator memantau keputusan desa.' : '');
+    }
+  }
+  // Voting — pilih pemain atau Skip, lalu
   // mengunci dengan tombol "Kunci Vote"; "Batalkan" mengosongkan pilihan.
   // Vote baru terkirim saat dikunci; belum dikunci = belum vote.
   const vb = $('vote-box');
@@ -1890,22 +1983,25 @@ function renderMirageMulti(s, me) {
       showConfirm(`Kamu memilih ${b.textContent} — klik Kunci Vote untuk mengunci.`);
     });
     const ab = $('btn-abstain');
+    const skipHint = $('skip-hint');
+    if (skipHint) skipHint.textContent = s.skipCooldown ? '⏭️ Skip lagi cooldown hari ini — wajib memilih pemain. Tidak milih = suara hangus.' : 'Skip menang hanya kalau suaranya melebihi kandidat teratas. Kalau Skip menang, besok Skip dikunci.';
     if (ab) {
-      ab.disabled = !!alreadyVoted;
+      ab.disabled = !!alreadyVoted || !!s.skipCooldown;
+      ab.textContent = s.skipCooldown ? '⏭️ Skip (cooldown — wajib milih orang)' : '⏭️ Skip — nggak gantung siapa-siapa';
       ab.onclick = () => {
-        votePick = 'abstain'; markPicked(null);
-        showConfirm('Kamu memilih untuk tidak vote — klik Kunci Vote untuk mengunci.');
+        votePick = 'skip'; markPicked(null);
+        showConfirm('Kamu memilih Skip — klik Kunci Vote untuk mengunci.');
       };
     }
     const lock = $('btn-vote-lock');
     if (lock) lock.onclick = () => {
       if (!votePick) return;
       if (demo) {
-        if (votePick === 'abstain') demoCastAbstain(); else demoCastVote(votePick);
+        if (votePick === 'skip' || votePick === 'abstain') demoCastSkip(); else demoCastVote(votePick);
       } else {
-        send({ type: 'vote', targetId: votePick === 'abstain' ? null : votePick });
+        send({ type: 'vote', targetId: votePick === 'skip' || votePick === 'abstain' ? 'skip' : votePick });
         voteDoneRound = s.round;
-        if (vs) vs.textContent = votePick === 'abstain' ? '✅ Kamu memilih untuk tidak vote.' : '✅ Vote-mu terkunci.';
+        if (vs) vs.textContent = votePick === 'skip' || votePick === 'abstain' ? '✅ Kamu memilih Skip.' : '✅ Vote-mu terkunci.';
       }
       votePick = null;
       if (vc) vc.classList.add('hidden');
@@ -1921,8 +2017,8 @@ function renderMirageMulti(s, me) {
     else if (!votePick && vs && !vc.classList.contains('hidden')) { /* biarkan teks konfirmasi */ }
     else if (vs) vs.textContent = '';
     if (votePick) {
-      markPicked(votePick === 'abstain' ? null : votePick);
-      showConfirm(votePick === 'abstain' ? 'Kamu memilih untuk tidak vote — klik Kunci Vote untuk mengunci.' : `Kamu memilih ${(s.players.find(p => p.id === votePick) || {}).name || ''} — klik Kunci Vote untuk mengunci.`);
+      markPicked(votePick === 'skip' || votePick === 'abstain' ? null : votePick);
+      showConfirm(votePick === 'skip' || votePick === 'abstain' ? 'Kamu memilih Skip — klik Kunci Vote untuk mengunci.' : `Kamu memilih ${(s.players.find(p => p.id === votePick) || {}).name || ''} — klik Kunci Vote untuk mengunci.`);
     }
   }
   // Veto Wali Kota — fase 'veto' setelah tally: Wali Kota menyetujui
@@ -1940,7 +2036,7 @@ function renderMirageMulti(s, me) {
   }
   // Sheriff — tembak kapan saja saat game berjalan (2 peluru).
   const shb = $('sheriff-box');
-  const canShoot = !!(me && me.role === 'sheriff' && me.alive && (me.bullets || 0) > 0 && ['night', 'morning', 'discussion', 'voting'].includes(s.phase) && !me.isNarrator && s.round !== 1); // Sheriff tidak bisa menembak di Ronde 1 (nerf 2026-12-06)
+  const canShoot = !!(me && me.role === 'sheriff' && me.alive && (me.bullets || 0) > 0 && ['night', 'morning', 'discussion', 'voting', 'defense'].includes(s.phase) && !me.isNarrator && s.round !== 1); // Sheriff tidak bisa menembak di Ronde 1 (nerf 2026-12-06)
   shb.classList.toggle('hidden', !canShoot);
   if (canShoot) {
     $('sheriff-text').textContent = `🔫 Polisi — peluru tersisa ${me.bullets}×. Pilih target, lalu Konfirmasi. Kalau salah menembak Pihak Baik, kamu ikut mati.`;
@@ -1950,7 +2046,7 @@ function renderMirageMulti(s, me) {
     const cf = $('btn-sheriff-confirm');
     if (cf) { cf.classList.toggle('hidden', !sheriffPick); cf.onclick = () => { if (!sheriffPick) return; const id = sheriffPick; sheriffPick = null; if (demo) demoSheriffShot(id); else { sfxPlay('gunshot'); send({ type: 'sheriff_shot', targetId: id }); } }; }
   }
-  if (s.voteTotals) $('vote-totals').textContent = (s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ')) + (s.abstainCount ? ` • Abstain: ${s.abstainCount} suara.` : '');
+  if (s.voteTotals) $('vote-totals').textContent = (s.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Suara: ' + Object.entries(s.voteTotals).map(([id, n]) => `${(s.players.find(p => p.id === id) || {}).name || id}: ${n}`).join(', ')) + ((s.skipCount || s.abstainCount) ? ` • Skip: ${s.skipCount || s.abstainCount} suara.` : '');
   // Grid pemain yang ringkas (bukan daftar memanjang). Hijau = hidup,
   // merah = mati. Hanya kotakmu sendiri yang bisa dibalik untuk melihat
   // peranmu; kotak pemain lain tidak bisa dibalik (pilih target tetap
@@ -1988,7 +2084,7 @@ function renderMirageMulti(s, me) {
     const banner = {
       village: { cls: 'end-village', icon: '☀️', title: 'DESA MENANG!' },
       wolf: { cls: 'end-wolf', icon: '🌕', title: 'SERIGALA MENANG!' },
-      tanner: { cls: 'end-tanner', icon: '🎭', title: 'TUKANG KULIT MENANG!' },
+      tanner: { cls: 'end-tanner', icon: '🤡', title: 'BADUT MENANG!' },
       lone: { cls: 'end-lone', icon: '🐺', title: 'SERIGALA TUNGGAL MENANG!' },
       lovers: { cls: 'end-lovers', icon: '💘', title: 'KEKASIH MENANG!' },
       blight: { cls: 'end-tanner', icon: '🦠', title: 'WABAH MENANG!' },
@@ -2094,7 +2190,7 @@ function startDemo() {
 function startDemoWithPlayers(players, fromRoom) {
   seerChecks = {}; seerFlipped = new Set();
   const asNarrator = !!settings.narratorMode;
-  demo = { players, round: 1, chat: [], history: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, quakeIds: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], narrator: asNarrator, eventAwaitingPick: false, _botsVoted: false, enraged: false, cubDiedTonight: false, doctorSaveMax: 1, pendingLovers: null, mayorVetoUsed: false, tieBrokenNote: null, _gen: (demo ? demo._gen + 1 : 1) };
+  demo = { players, round: 1, chat: [], history: [], phase: 'night', me: players[0], morning: null, voteTotals: null, winText: null, winner: null, event: null, night: null, nightSteps: [], nightStepIndex: 0, nightStep: null, awaiting: null, plagueId: null, quakeIds: null, dogReveal: null, votes: {}, userVoted: false, wolfPicks: [], doctorPicks: [], cupidPicks: [], narrator: asNarrator, eventAwaitingPick: false, _botsVoted: false, enraged: false, cubDiedTonight: false, doctorSaveMax: 1, pendingLovers: null, mayorVetoUsed: false, tieBrokenNote: null, skipCooldown: false, saveCooldown: false, skipCount: 0, discussion: null, executionVotes: {}, pendingOut: null, _gen: (demo ? demo._gen + 1 : 1) };
   const mayorP = players.find(p => p.role === 'mayor');
   demo.mayorName = mayorP ? mayorP.name : null;
   demoAddHistory('game', 'Game dimulai', `${players.length} pemain, ${players.filter(p => DEMO_WOLF_ROLES.includes(p.role)).length} Serigala.`, `Game dimulai — ${players.length} pemain berkumpul di desa, ${players.filter(p => DEMO_WOLF_ROLES.includes(p.role)).length} di antaranya adalah Serigala.`);
@@ -2142,7 +2238,7 @@ function demoChat(text) {
   if (b) { const gen = demo._gen; setTimeout(() => { if (!demo || demo._gen !== gen) return; demoSay(b.name, (wolfTab ? ['Setuju, serang dia malam ini.', 'Jangan kelihatan ya.', 'Aku ikut vote dia besok.', 'Siap, pack!'] : ['Aku curiga sama ' + bots[0].name + '...', 'Bukan aku, sumpah!', 'Tenang, kita voting yang paling mencurigakan aja.', 'Hmm, semalam siapa yang diam saja?'])[Math.floor(Math.random() * 4)], wolfTab ? 'wolf' : 'village'); }, 900); }
 }
 function demoRoleDesc(role) {
-  return { werewolf: 'Tiap malam pilih 1 korban bersama pack. Malam 1 belum saling tahu.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: kubunya Pihak Baik / Pihak Jahat / Netral. Mayor teridentifikasi langsung.', doctor: 'Moderator membisikkan daftar korban malam ini — pilih 1 nama untuk diselamatkan. Hanya bisa menyelamatkan 1 orang per 2 malam.', guardian: 'Lindungi 1 pemain dari serangan malam. Tidak boleh melindungi pemain yang sama 2 malam berturut-turut. Malam 1 diberi tahu siapa Mayor.', witch: 'Pilih salah satu per malam: 1 racun ATAU 1 ramuan bangkit (max 3 ronde lalu, tidak bisa bangkitkan Peramal). Pasar Gelap: ramuan ke-3 tukar nyawa.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih. Ikatan aktif mulai Malam 2.', lover: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati.', mayor: 'Suara dihitung dua hanya saat voting seri. Veto hukuman gantung 1x sepanjang game.', apprentice: 'Murid Peramal — jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Tukang Batu sejak awal.', traitor: 'Terbaca Pihak Jahat saat diterawang. Tahu 1 Serigala mulai Malam 2.', alpha: 'Sekali sepanjang game, mulai Malam 2: ubah 1 warga jadi Serigala. Terbaca Pihak Jahat saat diterawang.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Pihak Jahat saat diterawang.', cub: 'Ikut membunuh bersama Serigala. Kalau digantung atau ditembak Polisi, pack murka: malam berikut bunuh 2.', lycan: 'Warga biasa, tapi di mata Peramal selalu terbaca Pihak Baik.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting.', sheriff: 'Bisa menembak kapan saja (2 peluru). Tidak bisa menembak di Ronde 1. Kalau salah menembak Pihak Baik, ikut mati.', investigator: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar.', castor: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Serigala.', pollux: 'Saudara jahat Divided Sibling. Tahu siapa Castor.', mirage: 'Aktifkan untuk membalik SEMUA hasil terawangan Peramal malam ini. Tiap 2 malam, tanpa batas pemakaian.', sorcerer: 'Peramal kubu jahat: mencari Peramal. Hasil hanya "Peramal" atau "Bukan Peramal".', doppel: 'Malam 1 pilih 1 pemain untuk ditiru. Kalau target mati, berubah jadi perannya setelah hidup 1 malam lagi.', serial: 'Bunuh 1 pemain tiap 2 malam (cooldown 1 malam). Kebal serangan Serigala, tapi bisa diracun Penyihir. Terbaca Netral.', blight: 'Tulari 1 pemain tiap 2 malam. Menang kalau 90% pemain hidup selain Wabah terinfeksi.', survivor: 'Punya 2 lapis perisai otomatis. Menang bersama Pihak Baik/Pihak Jahat selama masih hidup.' }[role] || '';
+  return { werewolf: 'Tiap malam pilih 1 korban bersama pack. Malam 1 belum saling tahu.', villager: 'Tanpa kekuatan. Menang lewat diskusi dan voting.', seer: 'Tiap malam cek 1 pemain: kubunya Pihak Baik / Pihak Jahat / Netral. Mayor teridentifikasi langsung.', doctor: 'Moderator membisikkan daftar korban malam ini — pilih 1 nama untuk diselamatkan. Hanya bisa menyelamatkan 1 orang per 2 malam.', guardian: 'Lindungi 1 pemain dari serangan malam. Tidak boleh melindungi pemain yang sama 2 malam berturut-turut. Malam 1 diberi tahu siapa Mayor.', witch: 'Pilih salah satu per malam: 1 racun ATAU 1 ramuan bangkit (max 3 ronde lalu, tidak bisa bangkitkan Peramal). Pasar Gelap: ramuan ke-3 tukar nyawa.', hunter: 'Saat mati, langsung menembak 1 pemain lain.', cupid: 'Malam pertama: jodohkan 2 pemain jadi sepasang kekasih. Ikatan aktif mulai Malam 2.', lover: 'Malam pertama: pilih 1 pemain jadi pasangan. Kalau pasangan mati, ikut mati.', mayor: 'Suara dihitung dua hanya saat voting seri. Veto hukuman gantung 1x sepanjang game.', apprentice: 'Murid Peramal — jadi Peramal kalau Peramal mati.', mason: 'Saling tahu sesama Tukang Batu sejak awal.', traitor: 'Terbaca Pihak Jahat saat diterawang. Tahu 1 Serigala mulai Malam 2.', alpha: 'Sekali sepanjang game, mulai Malam 2: ubah 1 warga jadi Serigala. Terbaca Pihak Jahat saat diterawang.', lone: 'Berburu bersama pack, tapi menang hanya kalau tersisa sendirian. Terbaca Pihak Jahat saat diterawang.', cub: 'Ikut membunuh bersama Serigala. Kalau digantung atau ditembak Polisi, pack murka: malam berikut bunuh 2.', lycan: 'Warga biasa, tapi di mata Peramal selalu terbaca Pihak Baik.', tanner: 'Menang sendirian kalau dikeluarkan lewat voting. Dia memang pengen digantung — jangan kasih dia menang.', sheriff: 'Bisa menembak kapan saja (2 peluru). Tidak bisa menembak di Ronde 1. Kalau salah menembak Pihak Baik, ikut mati.', investigator: 'Kunjungi 1 rumah tiap malam, dapat petunjuk barang samar.', castor: 'Saudara baik Divided Sibling. Tahu siapa Pollux, kebal serangan Serigala.', pollux: 'Saudara jahat Divided Sibling. Tahu siapa Castor.', mirage: 'Aktifkan untuk membalik SEMUA hasil terawangan Peramal malam ini. Tiap 2 malam, tanpa batas pemakaian.', sorcerer: 'Peramal kubu jahat: mencari Peramal. Hasil hanya "Peramal" atau "Bukan Peramal".', doppel: 'Malam 1 pilih 1 pemain untuk ditiru. Kalau target mati, berubah jadi perannya setelah hidup 1 malam lagi.', serial: 'Bunuh 1 pemain tiap 2 malam (cooldown 1 malam). Kebal serangan Serigala, tapi bisa diracun Penyihir. Terbaca Netral.', blight: 'Tulari 1 pemain tiap 2 malam. Menang kalau 90% pemain hidup selain Wabah terinfeksi.', survivor: 'Punya 2 lapis perisai otomatis. Menang bersama Pihak Baik/Pihak Jahat selama masih hidup.' }[role] || '';
 }
 function demoSyncMe() {
   if (!demo) return;
@@ -2172,20 +2268,20 @@ function demoSyncMe() {
 function renderDemo() {
   if (!demo) return;
   demoSyncMe();
-  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, wolfChat: demo.wolfChat || [], winner: demo.winner || null, winText: demo.winText || null, settings, wolfTally: demo.wolfTally || null, history: demo.narrator ? (demo.history || []) : null, narrator: demo.narrator ? { name: myName, connected: true } : null, narrScript: demo.narrator ? demoNarrScript() : '', allRoles: (demo.narrator || demo.phase === 'ended') ? demo.players.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role], alive: p.alive, faction: demoFactionOf(p) })) : null, pendingOut: demo.pendingOut || null, enraged: !!demo.enraged };
+  const s = { phase: demo.phase, round: demo.round, code: 'DEMO', timerEndsAt: 0, timerLabel: '', event: demo.event || null, nightStep: demo.nightStep || null, me: demo.me, players: demo.players, morning: demo.morning || null, votes: null, voteTotals: demo.voteTotals || null, abstainCount: demo.abstainCount || 0, chat: demo.chat, wolfChat: demo.wolfChat || [], winner: demo.winner || null, winText: demo.winText || null, settings, wolfTally: demo.wolfTally || null, history: demo.narrator ? (demo.history || []) : null, narrator: demo.narrator ? { name: myName, connected: true } : null, narrScript: demo.narrator ? demoNarrScript() : '', allRoles: (demo.narrator || demo.phase === 'ended') ? demo.players.map(p => ({ id: p.id, name: p.name, role: p.role, roleName: ROLES[p.role], alive: p.alive, faction: demoFactionOf(p) })) : null, pendingOut: demo.pendingOut || null, enraged: !!demo.enraged, discussion: demo.discussion || null, skipCooldown: !!demo.skipCooldown, saveCooldown: !!demo.saveCooldown, skipCount: demo.skipCount || 0, executionVotes: demo.executionVotes || {} };
   renderGame(s);
   // Demo: timer TIDAK PERNAH auto-lanjut. Matikan interval hitung mundur.
   clearInterval(timerInt);
   if (demo.turnInt) clearInterval(demo.turnInt);
   updateLastMsg();
   const t = $('timer');
-  if (t) t.textContent = demo.phase === 'discussion' ? 'Diskusi — klik Lanjut ke Voting' : demo.phase === 'voting' ? 'Voting — pilih 1 pemain' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : '';
+  if (t) t.textContent = demo.phase === 'discussion' ? (demo.discussion && demo.discussion.stage === 'statements' ? `Pernyataan bergiliran — ${demo.discussion.currentName || ''}` : 'Diskusi — klik Lanjut ke Voting') : demo.phase === 'voting' ? 'Voting — pilih 1 pemain atau Skip' : demo.phase === 'defense' ? 'Pembelaan kandidat' : demo.phase === 'execution' ? 'Keputusan Eksekusi' : demo.phase === 'night' ? 'Malam — tunggu giliranmu' : '';
   if (demo.phase === 'event') setTopPhase(`Ronde ${demo.round} • 🎲 Event`);
   renderSeerBox(); updateChatBadge();
   // Sembunyikan kotak demo; fungsi alur menampilkannya lagi setelah renderDemo.
   // Kartu Event TIDAK disembunyikan di sini — renderInfoPair menjaganya
   // tetap tampil di pasangan kanan (info-pair) di semua fase.
-  for (const id of ['discuss-box', 'phase-msg', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
+  for (const id of ['phase-msg', 'dawn-box']) { const el = $(id); if (el) el.classList.add('hidden'); }
   if (demo.phase === 'night' && demo.nightStep === 'witch' && demo.me.alive && demo.me.role === 'witch') demoRenderWitchUI();
   if (demo.phase === 'night' && demo.nightStep === 'werewolf' && demo.me.alive && DEMO_WOLF_ROLES.includes(demo.me.role)) demoFilterWolfButtons();
   if (demo.phase === 'night' && demo.nightStep === 'cupid' && demo.me.alive && demo.me.role === 'cupid') demoMarkCupidPicks();
@@ -2455,7 +2551,9 @@ const DEMO_NARRATION = {
   night_blight: 'Wabah merayap dalam diam — satu lagi terinfeksi malam ini.',
   morning: 'Fajar menyingsing… ada yang tidak bangun pagi ini. Desa berkumpul dan mendengarkan kabar semalam.',
   discussion: 'Siang hari. Desa berdiskusi — siapa yang mencurigakan semalam? Bicaralah sebelum voting.',
-  voting: 'Waktunya voting. Tunjuk siapa yang kalian curigai sebagai Serigala — atau abstain kalau ragu.',
+  voting: 'Waktunya voting. Tunjuk siapa yang kalian curigai sebagai Serigala — atau pilih Skip kalau desa belum yakin.',
+  defense: 'Kandidat terpilih diberi kesempatan membela diri. Dengarkan baik-baik sebelum desa memutuskan.',
+  execution: 'Desa memutuskan: Gantung atau Selamatkan? Suara terbanyak yang menentukan.',
   tally: 'Suara sedang dihitung. Siapa yang akan dikeluarkan desa hari ini?',
   ended: 'Game selesai. Narator mengumumkan pemenangnya.',
 };
@@ -2493,6 +2591,8 @@ function demoNarratorNext() {
   }
   if (demo.phase === 'discussion') { demoStartVoting(); return; }
   if (demo.phase === 'voting') { demoNarratorForceVoteTally(); return; }
+  if (demo.phase === 'defense') { demoStartExecution(); return; }
+  if (demo.phase === 'execution') { demoBotsExecutionAndTally(); return; }
   if (demo.phase === 'veto') { demoMayorVeto(Math.random() < 0.7); return; }
   if (demo.phase === 'tally') { demoNextRound(); return; }
 }
@@ -3100,6 +3200,15 @@ function demoAfterNightDeaths(deaths) {
   if (dn) dn.classList.toggle('hidden', !!demo.narrator);
   demo._finishDawn = finishDawn;
 }
+function demoSpeakerSecs(count) { return count <= 10 ? 45 : count <= 20 ? 30 : 20; }
+function demoDiscussionPublic() {
+  const d = demo.discussion; if (!d) return null;
+  const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
+  return { mode: d.mode, stage: d.stage, order: (d.order || []).map(id => ({ id, name: nameOf(id) })), index: d.index || 0,
+    currentId: d.currentId || null, currentName: d.currentId ? nameOf(d.currentId) : null,
+    nextId: d.nextId || null, nextName: d.nextId ? nameOf(d.nextId) : null,
+    queue: (d.queue || []).map(id => ({ id, name: nameOf(id) })), speakEndsAt: d.speakEndsAt || 0, perSpeaker: d.perSpeaker || 0 };
+}
 function demoStartDiscussion() {
   if (!demo) return;
   demo.phase = 'discussion';
@@ -3107,16 +3216,106 @@ function demoStartDiscussion() {
   if (demo.dogReveal) demoSay('Sistem', `🐕 Anjing menggonggong: ${demo.dogReveal.name} ternyata ${demo.dogReveal.isWolf ? 'tim Serigala' : 'bukan Serigala'}.`);
   if (demo.plagueId) { const pl = demo.players.find(p => p.id === demo.plagueId); if (pl) demoSay('Sistem', `🦠 Wabah: ${pl.name} tidak bisa voting hari ini.`); }
   demoSay('Sistem', deaths.length ? `${deaths.map(p => p.name).join(', ')} mati semalam.` : 'Tidak ada yang mati semalam.');
-  renderDemo();
-  $('discuss-box').classList.remove('hidden');
-  // Mode Narator: tombol "Lanjut ke Voting" di kartu diskusi disembunyikan
-  // — Lanjut di Panel Narator yang memajukan ke voting.
-  $('btn-discuss-next').classList.toggle('hidden', !!demo.narrator);
-  $('btn-discuss-next').onclick = () => { if (!demo) return; demoStartVoting(); };
-  demoBotDiscuss();
+  const mode = settings.discussionMode === 'bebas' ? 'bebas' : 'bergiliran';
+  if (mode === 'bebas') {
+    demo.discussion = { mode, stage: 'bebas', order: [], index: 0, currentId: null, nextId: null, queue: [], perSpeaker: 0 };
+    demo.discussion = demoDiscussionPublic();
+    renderDemo();
+    demoBotDiscuss();
+    return;
+  }
+  const alive = demo.players.filter(p => p.alive);
+  const rot = alive.length ? (demo.round - 1) % alive.length : 0;
+  const order = alive.slice(rot).concat(alive.slice(0, rot)).map(p => p.id);
+  demo._discussionRaw = { mode, stage: 'statements', order, index: 0, currentId: null, nextId: null, queue: [], perSpeaker: demoSpeakerSecs(alive.length) };
+  demoAddHistory('discussion', 'Pernyataan bergiliran', `Semua pemain hidup bicara bergiliran (${demo._discussionRaw.perSpeaker} dtk/orang).`, 'Desa berkumpul — tiap orang bicara bergiliran, tidak ada yang mendominasi.');
+  demoRunSpeaker();
 }
-// Indikator "X sedang mengetik…" sebelum pesan bot muncul di diskusi,
-// supaya chat terasa hidup (satu per satu, bukan muncul sekaligus).
+function demoSyncDiscussion() { demo.discussion = demo._discussionRaw ? demoDiscussionPublicFromRaw() : null; }
+function demoDiscussionPublicFromRaw() {
+  const d = demo._discussionRaw; if (!d) return null;
+  const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
+  return { mode: d.mode, stage: d.stage, order: (d.order || []).map(id => ({ id, name: nameOf(id) })), index: d.index || 0,
+    currentId: d.currentId || null, currentName: d.currentId ? nameOf(d.currentId) : null,
+    nextId: d.nextId || null, nextName: d.nextId ? nameOf(d.nextId) : null,
+    queue: (d.queue || []).map(id => ({ id, name: nameOf(id) })), speakEndsAt: d.speakEndsAt || 0, perSpeaker: d.perSpeaker || 0 };
+}
+function demoBotStatement(p) {
+  const alive = demo.players.filter(x => x.alive && x.id !== p.id);
+  const suspect = alive.length ? alive[Math.floor(Math.random() * alive.length)].name : 'seseorang';
+  const lines = [`Aku curiga sama ${suspect}, semalam dia diam saja.`, 'Bukan aku, sumpah. Aku warga biasa.', `Menurutku ${suspect} mencurigakan, tapi aku belum yakin.`, 'Aku belum punya bukti, dengarkan yang lain dulu.'];
+  demoSay(p.name, lines[Math.floor(Math.random() * lines.length)]);
+}
+function demoRunSpeaker() {
+  const d = demo._discussionRaw;
+  if (!demo || !d || demo.phase !== 'discussion') return;
+  clearTimeout(demo.speakerTimeout);
+  if (d.stage === 'statements') {
+    while (d.index < d.order.length) { const p = demo.players.find(x => x.id === d.order[d.index]); if (p && p.alive) break; d.index++; }
+    if (d.index >= d.order.length) { demoStartDebate(); return; }
+    d.currentId = d.order[d.index];
+    let ni = d.index + 1;
+    while (ni < d.order.length) { const p = demo.players.find(x => x.id === d.order[ni]); if (p && p.alive) break; ni++; }
+    d.nextId = ni < d.order.length ? d.order[ni] : null;
+    demoSyncDiscussion(); renderDemo();
+    const cur = demo.players.find(x => x.id === d.currentId);
+    if (cur && cur.bot) {
+      const gen = demo._gen, idx = d.index;
+      demo.speakerTimeout = setTimeout(() => {
+        if (!demo || demo._gen !== gen || demo.phase !== 'discussion' || !demo._discussionRaw || demo._discussionRaw.index !== idx) return;
+        demoBotStatement(cur);
+        demoAdvanceSpeaker();
+      }, 1200);
+    }
+    return;
+  }
+  if (d.stage === 'debate') {
+    d.queue = (d.queue || []).filter(id => { const p = demo.players.find(x => x.id === id); return p && p.alive && id !== d.currentId; });
+    if (!d.currentId && d.queue.length) d.currentId = d.queue.shift();
+    d.nextId = d.queue.length ? d.queue[0] : null;
+    demoSyncDiscussion(); renderDemo();
+    const cur = demo.players.find(x => x.id === d.currentId);
+    if (cur && cur.bot) {
+      const gen = demo._gen, cid = d.currentId;
+      demo.speakerTimeout = setTimeout(() => {
+        if (!demo || demo._gen !== gen || demo.phase !== 'discussion' || !demo._discussionRaw || demo._discussionRaw.currentId !== cid) return;
+        demoBotStatement(cur);
+        demoAdvanceSpeaker();
+      }, 1200);
+    }
+  }
+}
+function demoStartDebate() {
+  const d = demo._discussionRaw; if (!d) return;
+  d.stage = 'debate'; d.currentId = null; d.nextId = null; d.queue = [];
+  demoAddHistory('discussion', 'Debat terbuka', 'Pernyataan selesai — debat terbuka pakai antrian angkat tangan.', 'Semua sudah bicara — sekarang debat terbuka, angkat tangan untuk minta giliran.');
+  demoSyncDiscussion(); renderDemo();
+  // Bot sesekali angkat tangan supaya antrian terasa hidup.
+  const bots = demo.players.filter(p => p.bot && p.alive);
+  if (bots.length && Math.random() < 0.8) {
+    const gen = demo._gen;
+    setTimeout(() => {
+      if (!demo || demo._gen !== gen || demo.phase !== 'discussion' || !demo._discussionRaw || demo._discussionRaw.stage !== 'debate') return;
+      const b = bots[Math.floor(Math.random() * bots.length)];
+      if (b && demo._discussionRaw.currentId !== b.id && !demo._discussionRaw.queue.includes(b.id)) { demo._discussionRaw.queue.push(b.id); demoRunSpeaker(); }
+    }, 1500);
+  }
+}
+function demoAdvanceSpeaker() {
+  const d = demo._discussionRaw;
+  if (!demo || !d || demo.phase !== 'discussion') return;
+  clearTimeout(demo.speakerTimeout);
+  if (d.stage === 'statements') { d.index++; demoRunSpeaker(); }
+  else if (d.stage === 'debate') { d.currentId = null; demoRunSpeaker(); }
+}
+function demoSpeakerDone() { demoAdvanceSpeaker(); }
+function demoRaiseHand() {
+  const d = demo._discussionRaw;
+  if (!demo || !d || d.stage !== 'debate' || !demo.me.alive || demo.narrator) return;
+  if (d.currentId === demo.me.id || d.queue.includes(demo.me.id)) return;
+  d.queue.push(demo.me.id);
+  if (!d.currentId) demoRunSpeaker(); else { demoSyncDiscussion(); renderDemo(); }
+}
 function demoShowTyping(name) {
   const log = $('chat-log'); if (!log) return null;
   const d = document.createElement('div');
@@ -3148,13 +3347,14 @@ function demoBotDiscuss() {
 function demoStartVoting() {
   if (!demo) return;
   // Festival Desa: tidak ada voting hari ini.
+  clearTimeout(demo.speakerTimeout); demo.discussion = null; demo._discussionRaw = null;
   if (demo.event === 'festival') {
     demo.phase = 'tally'; renderDemo();
-    demoAddHistory('event', 'Festival Desa', 'Tidak ada voting hari ini — desa berpesta.', 'Desa berpesta hari ini — tidak ada yang dikeluarkan.');
+    demoAddHistory('event', 'Festival Desa', 'Tidak ada voting hari ini — desa berpesta. Cooldown Skip/Selamatkan lanjut.', 'Desa berpesta hari ini — tidak ada yang dikeluarkan.');
     demoShowWait('🎉 Festival Desa', 'Tidak ada voting hari ini — desa berpesta, tidak ada yang dikeluarkan.', () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
     return;
   }
-  demo.phase = 'voting'; demo.votes = {}; demo.userVoted = false; demo.voteTotals = null; demo.abstainCount = 0;
+  demo.phase = 'voting'; demo.votes = {}; demo.userVoted = false; demo.voteTotals = null; demo.abstainCount = 0; demo.skipCount = 0;
   votePick = null; voteDoneRound = 0;
   renderDemo();
   if (demo.narrator) {
@@ -3192,23 +3392,24 @@ function demoCastVote(targetId) {
   demoSay('Sistem', `Kamu voting ${target.name}.`);
   demoBotsVoteAndTally();
 }
-// Voting tidak wajib: abstain tercatat, dihitung di rekap, dan tidak
-// mengarah ke siapa pun. Kalau semua abstain / seri, tidak ada yang keluar.
-function demoCastAbstain() {
+// Skip menggantikan Abstain. Saat Skip cooldown, Skip ditolak.
+function demoCastSkip() {
   if (!demo || demo.phase !== 'voting' || demo.userVoted) return;
   const me = demo.me;
-  if (!me.alive || demo.plagueId === me.id) return;
-  demo.votes[me.id] = { abstain: true };
+  if (!me.alive || demo.plagueId === me.id || (demo.quakeIds || []).includes(me.id)) return;
+  if (demo.skipCooldown) { err('Skip lagi cooldown — wajib memilih pemain.'); return; }
+  demo.votes[me.id] = { skip: true };
   demo.userVoted = true;
-  demoSay('Sistem', 'Kamu memilih untuk tidak vote.');
+  demoSay('Sistem', 'Kamu memilih Skip.');
   demoBotsVoteAndTally();
 }
+function demoCastAbstain() { demoCastSkip(); } // alias hook tes lama
 function demoBotsVoteAndTally() {
   if (!demo) return;
   for (const p of demo.players.filter(p => p.alive && p.bot)) {
     if (demo.plagueId === p.id) continue;
     if ((demo.quakeIds || []).includes(p.id)) continue;
-    if (Math.random() < 0.15) { demo.votes[p.id] = { abstain: true }; continue; } // bot kadang abstain
+    if (!demo.skipCooldown && Math.random() < 0.15) { demo.votes[p.id] = { skip: true }; continue; } // bot kadang Skip (tidak saat cooldown)
     const cands = demo.players.filter(x => x.alive && x.id !== p.id);
     if (!cands.length) continue;
     const t = cands[Math.floor(Math.random() * cands.length)];
@@ -3217,109 +3418,196 @@ function demoBotsVoteAndTally() {
   const gen = demo._gen;
   setTimeout(() => { if (!demo || demo._gen !== gen || demo.phase !== 'voting') return; demoTallyVotes(); }, 900);
 }
+function demoBlockedVoter(p) { return demo.plagueId === p.id || (demo.quakeIds || []).includes(p.id); }
 function demoTallyVotes() {
   if (!demo) return;
+  const wasCooldown = !!demo.skipCooldown;
   const totals = {};
-  let abstains = 0;
-  for (const v of Object.values(demo.votes)) {
-    if (v.abstain) { abstains++; continue; }
-    totals[v.targetId] = (totals[v.targetId] || 0) + v.weight;
+  let skipVotes = 0;
+  const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
+  const detailParts = [];
+  for (const p of demo.players.filter(x => x.alive && !demoBlockedVoter(x))) {
+    const v = demo.votes[p.id];
+    if (!v) {
+      if (!wasCooldown) { skipVotes++; detailParts.push(`${p.name} tidak milih → Skip`); }
+      else detailParts.push(`${p.name} tidak milih (suara hangus)`);
+      continue;
+    }
+    if (v.skip || v.abstain) { skipVotes++; detailParts.push(`${p.name} → Skip`); continue; }
+    totals[v.targetId] = (totals[v.targetId] || 0) + (v.weight || 1);
+    detailParts.push(`${p.name} → ${nameOf(v.targetId)}${p.role === 'mayor' ? ' (Wali Kota)' : ''}`);
   }
   demo.voteTotals = totals;
-  demo.abstainCount = abstains;
+  demo.skipCount = skipVotes;
+  demo.abstainCount = skipVotes;
   let entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
-  const dayVoteDetail = Object.entries(demo.votes).map(([voter, v]) => { const vn = (demo.players.find(x => x.id === voter) || {}).name || voter; const isMayor = (demo.players.find(x => x.id === voter) || {}).role === 'mayor'; return v.abstain ? `${vn} abstain` : `${vn} → ${nameOf(v.targetId)}${isMayor ? ' (Wali Kota)' : ''}`; }).join(' • ');
-  const dayTotalsStr = entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ') || 'tidak ada suara';
-  demo.phase = 'tally';
+  const dayVoteDetail = detailParts.join(' • ');
+  const totalsStr = () => (entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ') || 'tidak ada suara kandidat') + ` • Skip: ${skipVotes}`;
+  let dayTotalsStr = totalsStr();
+  const topVotes = entries.length ? entries[0][1] : 0;
+  if (!wasCooldown && skipVotes > topVotes) {
+    demo.skipCooldown = true;
+    demo.phase = 'tally';
+    demoAddHistory('voting', 'Skip menang', `${dayVoteDetail} — Rekap: ${dayTotalsStr}. Tidak ada yang digantung; besok Skip dikunci.`, 'Desa memilih Skip — tidak ada yang digantung hari ini. Besok desa wajib memilih.');
+    renderDemo();
+    demoShowWait('⏭️ Skip menang', `Skip menang ${skipVotes} suara — tidak ada yang digantung hari ini. Besok Skip cooldown, wajib memilih orang.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
+    return;
+  }
   if (!entries.length || (entries.length > 1 && entries[0][1] === entries[1][1])) {
-    // Seri — suara Wali Kota memecah seri (dihitung dua) kalau dia memilih
-    // salah satu yang seri. (Nerf 2026-12-06: suara x2 HANYA saat seri.)
     const mayor = demo.players.find(p => p.alive && p.role === 'mayor');
     let broken = false;
     if (entries.length > 1 && mayor) {
       const mv = demo.votes[mayor.id];
-      if (mv && !mv.abstain && totals[mv.targetId] === entries[0][1]) {
+      if (mv && mv.targetId && totals[mv.targetId] === entries[0][1]) {
         totals[mv.targetId] += 1;
         entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+        dayTotalsStr = totalsStr();
         broken = true;
       }
     }
     if (!broken) {
-      demoAddHistory('voting', 'Voting siang seri', `${dayVoteDetail} — Rekap: ${dayTotalsStr}${abstains ? ` — Abstain: ${abstains}` : ''}. Tidak ada yang dikeluarkan.`, 'Voting siang seri — tidak ada yang dikeluarkan desa hari ini.');
+      demo.phase = 'tally';
+      demoAddHistory('voting', 'Voting siang seri', `${dayVoteDetail} — Rekap: ${dayTotalsStr}. Tidak ada kandidat.${wasCooldown ? ' Cooldown Skip lanjut.' : ''}`, 'Voting siang tidak menghasilkan kandidat — tidak ada yang dikeluarkan desa hari ini.');
       renderDemo();
-      demoShowWait('Voting seri', `Suara terbanyak seri, tidak ada yang dikeluarkan.${abstains ? ` Abstain: ${abstains} suara.` : ''} ` + (demo.event === 'kabut' ? 'Voting anonim (Kabut Tebal): hanya total suara.' : 'Rekap: ' + dayTotalsStr + '.'), () => demoNextRound(), 'Lanjut ke Malam 2');
+      demoShowWait('Voting seri', `Tidak ada kandidat.${wasCooldown ? ' Cooldown Skip lanjut ke besok.' : ''} Rekap: ${dayTotalsStr}.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
       return;
     }
     demo.tieBrokenNote = ' Wali Kota memecah seri — suaranya dihitung dua.';
   }
-  const outId = entries[0][0];
-  const out = demo.players.find(p => p.id === outId);
-  // Veto Wali Kota: setelah tally, Wali Kota memutuskan hukumannya
-  // disetujui atau dibatalkan (kecuali Wali Kota sendiri yang jadi korban).
-  // Veto hanya 1x sepanjang game (nerf 2026-12-06).
-  const mayor = demo.players.find(p => p.alive && p.role === 'mayor');
-  if (mayor && mayor.id !== out.id && !demo.mayorVetoUsed) {
-    demo.pendingOut = { id: out.id, name: out.name, votes: entries[0][1], totals, entries };
-    demo.phase = 'veto';
-    demoAddHistory('voting', 'Voting siang', `${dayVoteDetail} — Rekap: ${dayTotalsStr}${abstains ? ` — Abstain: ${abstains}` : ''}${demo.tieBrokenNote || ''} — ${out.name} terpilih (${entries[0][1]} suara), menunggu veto Wali Kota.`, `Siang harinya, desa memilih ${out.name} dengan ${entries[0][1]} suara — Wali Kota memutuskan nasibnya.`);
-    demo.tieBrokenNote = null;
+  const out = demo.players.find(p => p.id === entries[0][0]);
+  demo.skipCooldown = false;
+  demo.pendingOut = { id: out.id, name: out.name, votes: entries[0][1], totals, entries, detail: dayVoteDetail, totalsStr: dayTotalsStr, skipVotes };
+  demoAddHistory('voting', 'Voting siang', `${dayVoteDetail} — Rekap: ${dayTotalsStr}${demo.tieBrokenNote || ''} — ${out.name} terpilih (${entries[0][1]} suara), masuk fase pembelaan.`, `Siang harinya, desa memilih ${out.name} dengan ${entries[0][1]} suara — sekarang dia membela diri.`);
+  demo.tieBrokenNote = null;
+  demoStartDefense();
+}
+function demoStartDefense() {
+  if (!demo || !demo.pendingOut) return;
+  demo.phase = 'defense';
+  demoAddHistory('defense', `Pembelaan ${demo.pendingOut.name}`, `${demo.pendingOut.name} membela diri. Chat tetap terbuka.`, `${demo.pendingOut.name} diberi kesempatan membela diri sebelum desa memutuskan.`);
+  renderDemo();
+  const cand = demo.players.find(p => p.id === demo.pendingOut.id);
+  if (cand && cand.bot) {
+    const gen = demo._gen;
+    demoSay(cand.name, 'Tunggu, bukan aku! Aku warga biasa, jangan gantung aku.');
+    setTimeout(() => { if (!demo || demo._gen !== gen || demo.phase !== 'defense') return; demoStartExecution(); }, 1600);
+  } else if (cand && cand.id === 'me') {
+    demoSay('Sistem', 'Kamu kandidatnya — bela dirimu di chat, lalu klik Selesai membela diri.');
+  }
+}
+function demoDefenseDone() { if (demo && demo.phase === 'defense') demoStartExecution(); }
+function demoStartExecution() {
+  if (!demo || !demo.pendingOut) return;
+  const cand = demo.players.find(p => p.id === demo.pendingOut.id);
+  if (!cand || !cand.alive) { demo.pendingOut = null; demo.phase = 'tally'; renderDemo(); demoShowWait('Kandidat sudah mati', 'Tidak ada eksekusi hari ini.', () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1)); return; }
+  demo.phase = 'execution';
+  demo.executionVotes = {};
+  renderDemo();
+  if (demo.narrator) { demoBotsExecutionAndTally(); return; }
+  if (!demo.me.alive || demoBlockedVoter(demo.me)) {
+    demoShowWait('⚖️ Keputusan Eksekusi', 'Kamu tidak bisa voting eksekusi. Bot akan memutuskan.', () => demoBotsExecutionAndTally(), 'Lihat hasil');
+  }
+}
+function demoCastExecution(choice) {
+  if (!demo || demo.phase !== 'execution' || !demo.me.alive || demo.narrator) return;
+  if (choice === 'selamatkan' && demo.saveCooldown) { err('Selamatkan lagi cooldown.'); return; }
+  demo.executionVotes[demo.me.id] = choice;
+  renderDemo();
+  demoBotsExecutionAndTally();
+}
+function demoBotsExecutionAndTally() {
+  if (!demo || demo.phase !== 'execution') return;
+  for (const p of demo.players.filter(x => x.alive && x.bot && !demoBlockedVoter(x))) {
+    if (demo.executionVotes[p.id]) continue;
+    demo.executionVotes[p.id] = (!demo.saveCooldown && Math.random() < 0.35) ? 'selamatkan' : 'gantung';
+  }
+  const gen = demo._gen;
+  setTimeout(() => { if (!demo || demo._gen !== gen || demo.phase !== 'execution') return; demoTallyExecution(); }, 700);
+}
+function demoTallyExecution() {
+  if (!demo || !demo.pendingOut) return;
+  const po = demo.pendingOut;
+  let hang = 0, save = 0;
+  const detailParts = [];
+  for (const p of demo.players.filter(x => x.alive)) {
+    if (demoBlockedVoter(p)) { detailParts.push(`${p.name} tidak bisa voting`); continue; }
+    const c = demo.executionVotes[p.id];
+    if (!c) { detailParts.push(`${p.name} tidak milih (suara hangus)`); continue; }
+    if (c === 'selamatkan') save++; else hang++;
+    detailParts.push(`${p.name} → ${c === 'selamatkan' ? 'Selamatkan' : 'Gantung'}`);
+  }
+  const detail = detailParts.join(' • ');
+  if (!demo.saveCooldown && save > hang) {
+    demo.saveCooldown = true;
+    demo.pendingOut = null;
+    demo.phase = 'tally';
+    demoAddHistory('execution', 'Selamatkan menang', `${detail} — Gantung ${hang} vs Selamatkan ${save}. ${po.name} batal digantung; Selamatkan cooldown berikutnya. Veto Wali Kota tidak terpakai.`, `Desa memilih menyelamatkan ${po.name} — dia batal digantung hari ini.`);
     renderDemo();
-    if (demo.me.id === mayor.id && demo.me.alive) {
-      // User adalah Wali Kota: tombol veto tampil di #veto-box (renderGame).
-      demoShowWait('👑 Veto Wali Kota', `${out.name} terpilih dengan ${entries[0][1]} suara. Kamu Wali Kota — putuskan: setujui hukuman atau batalkan?`, () => {}, 'Pilih di bawah');
-      return;
-    }
-    // Bot Wali Kota: 70% menyetujui, 30% membatalkan.
-    const approve = Math.random() < 0.7;
-    demo.mayorVetoUsed = true;
-    demoSay('Sistem', approve ? `Wali Kota menyetujui hukuman ${out.name}.` : `Wali Kota membatalkan hukuman ${out.name}.`);
-    if (!approve) {
-      demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota membatalkan hukuman ${out.name} (${entries[0][1]} suara). Tidak ada yang dikeluarkan hari ini.`, `Wali Kota membatalkan hukuman ${out.name} — desa tidak jadi menggantung siapa pun hari ini.`);
-      renderDemo();
-      demoShowWait('👑 Veto Wali Kota', `Wali Kota membatalkan hukuman ${out.name}. Tidak ada yang dikeluarkan hari ini.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
-      return;
-    }
-    demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota menyetujui hukuman ${out.name} (${entries[0][1]} suara).`, `Wali Kota menyetujui hukuman — ${out.name} digantung.`);
-    demoFinishTally(out, totals, entries);
+    demoShowWait('🕊️ Selamatkan menang', `${po.name} diselamatkan desa (${save}–${hang}). Eksekusi berikutnya Selamatkan cooldown.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
     return;
   }
-  demo.tieBrokenNote = null;
-  demoFinishTally(out, totals, entries);
+  demoAddHistory('execution', 'Gantung menang', `${detail} — Gantung ${hang} vs Selamatkan ${save}${demo.saveCooldown ? ' (Selamatkan cooldown)' : ''}.`, `Desa memutuskan menggantung ${po.name}.`);
+  const out = demo.players.find(p => p.id === po.id);
+  if (!out || !out.alive) { demo.pendingOut = null; demoNextRound(); return; }
+  const mayor = demo.players.find(p => p.alive && p.role === 'mayor');
+  if (mayor && mayor.id !== out.id && !demo.mayorVetoUsed) {
+    demo.phase = 'veto';
+    renderDemo();
+    if (demo.me.id === mayor.id && demo.me.alive && !demo.narrator) {
+      demoShowWait('👑 Veto Wali Kota', `Gantung menang. Kamu Wali Kota — putuskan: setujui hukuman ${po.name} atau batalkan?`, () => {}, 'Pilih di bawah');
+      return;
+    }
+    const approve = Math.random() < 0.7;
+    demo.mayorVetoUsed = true;
+    demoSay('Sistem', approve ? `Wali Kota menyetujui hukuman ${po.name}.` : `Wali Kota membatalkan hukuman ${po.name}.`);
+    if (!approve) {
+      demo.pendingOut = null;
+      demo.phase = 'tally';
+      demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota membatalkan hukuman ${po.name}. Tidak ada yang dikeluarkan hari ini.${demo.saveCooldown ? ' Cooldown Selamatkan lanjut.' : ''}`, `Wali Kota membatalkan hukuman ${po.name} — desa tidak jadi menggantung siapa pun hari ini.`);
+      renderDemo();
+      demoShowWait('👑 Veto Wali Kota', `Wali Kota membatalkan hukuman ${po.name}. Tidak ada yang dikeluarkan hari ini.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
+      return;
+    }
+    demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota menyetujui hukuman ${po.name}.`, `Wali Kota menyetujui hukuman — ${po.name} digantung.`);
+    demo.pendingOut = null;
+    demoFinishTally(out, po.totals, po.entries);
+    return;
+  }
+  demo.pendingOut = null;
+  demoFinishTally(out, po.totals, po.entries);
 }
 function demoMayorVeto(approve) {
   if (!demo || demo.phase !== 'veto' || !demo.pendingOut) return;
-  demo.mayorVetoUsed = true; // Veto hanya 1x sepanjang game (nerf 2026-12-06)
+  demo.mayorVetoUsed = true;
   const po = demo.pendingOut; demo.pendingOut = null;
   const out = demo.players.find(p => p.id === po.id);
   if (!approve) {
-    demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota membatalkan hukuman ${po.name} (${po.votes} suara). Tidak ada yang dikeluarkan hari ini.`, `Wali Kota membatalkan hukuman ${po.name} — desa tidak jadi menggantung siapa pun hari ini.`);
+    demo.phase = 'tally';
+    demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota membatalkan hukuman ${po.name}. Tidak ada yang dikeluarkan hari ini.${demo.saveCooldown ? ' Cooldown Selamatkan lanjut.' : ''}`, `Wali Kota membatalkan hukuman ${po.name} — desa tidak jadi menggantung siapa pun hari ini.`);
     renderDemo();
     demoShowWait('👑 Veto Wali Kota', `Kamu membatalkan hukuman ${po.name}. Tidak ada yang dikeluarkan hari ini.`, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
     return;
   }
-  demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota menyetujui hukuman ${po.name} (${po.votes} suara).`, `Wali Kota menyetujui hukuman — ${po.name} digantung.`);
+  demoAddHistory('veto', 'Veto Wali Kota', `Wali Kota menyetujui hukuman ${po.name}.`, `Wali Kota menyetujui hukuman — ${po.name} digantung.`);
   if (!out || !out.alive) { demoNextRound(); return; }
   demoFinishTally(out, po.totals, po.entries);
 }
 function demoFinishTally(out, totals, entries) {
-  if (out.role === 'tanner') { demoEndGame(`Tukang Kulit (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.`, 'tanner'); return; }
-  const deaths = demoKill(out, 'dikeluarkan lewat voting'); // murka Cub (kalau out Cub) sudah dicatat demoKill
+  demo.saveCooldown = false;
+  if (out.role === 'tanner') { demoEndGame(`Badut (${out.name}) menang! Dia berhasil dikeluarkan lewat voting.`, 'tanner'); return; }
+  const deaths = demoKill(out, 'dikeluarkan lewat voting');
   demo._pendingDeaths = deaths;
   demoHunterCheck(deaths, () => demoAfterTally(out, deaths, totals, entries));
 }
 function demoAfterTally(out, deaths, totals, entries) {
   if (!demo) return;
-  demo.phase = 'tally'; // Hunter shot sempat mengubah fase ke 'night'; kembalikan.
+  demo.phase = 'tally';
   const nameOf = id => { const p = demo.players.find(x => x.id === id); return p ? p.name : id; };
-  const recap = `Rekap suara: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}.${demo.abstainCount ? ` Abstain: ${demo.abstainCount} suara.` : ''}${demo.tieBrokenNote || ''} ${out.name} (${ROLES[out.role]}) dikeluarkan.` + (deaths.length > 1 ? ` Ikut mati: ${deaths.slice(1).map(p => p.name).join(', ')}.` : '');
-  const dayVoteDetail = Object.entries(demo.votes).map(([voter, v]) => { const vn = (demo.players.find(x => x.id === voter) || {}).name || voter; const isMayor = (demo.players.find(x => x.id === voter) || {}).role === 'mayor'; return v.abstain ? `${vn} abstain` : `${vn} → ${nameOf(v.targetId)}${isMayor ? ' (Wali Kota)' : ''}`; }).join(' • ');
-  demoAddHistory('voting', 'Voting siang', `${dayVoteDetail} — Rekap: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}${demo.abstainCount ? ` — Abstain: ${demo.abstainCount}` : ''}${demo.tieBrokenNote || ''} — ${out.name} dikeluarkan (${entries[0][1]} suara).`, `Siang harinya, desa mengeluarkan ${out.name} dengan ${entries[0][1]} suara.`);
-  demo.tieBrokenNote = null;
+  const recap = `Rekap suara: ${entries.map(([id, n]) => `${nameOf(id)}: ${n}`).join(', ')}.${demo.skipCount ? ` Skip: ${demo.skipCount} suara.` : ''} ${out.name} (${ROLES[out.role]}) dikeluarkan.` + (deaths.length > 1 ? ` Ikut mati: ${deaths.slice(1).map(p => p.name).join(', ')}.` : '');
   const win = demoCheckWin();
   if (win) { demoEndGame(win.text, win.winner); return; }
   renderDemo();
-  demoShowWait('Hasil voting', recap, () => demoNextRound(), 'Lanjut ke Malam 2');
+  demoShowWait('Hasil voting', recap, () => demoNextRound(), 'Lanjut ke Malam ' + (demo.round + 1));
 }
 // Sheriff demo: menembak kapan saja mulai Ronde 2 (2 peluru). Salah menembak Good Side
 // -> Sheriff ikut mati. Wolf Cub yang ditembak membuat pack murka.
@@ -3327,7 +3615,7 @@ function demoSheriffShot(targetId) {
   if (!demo || !demo.me || demo.me.role !== 'sheriff' || !demo.me.alive) return false;
   if ((demo.me.bullets || 0) <= 0) return false;
   if (demo.round === 1) return false; // Sheriff tidak bisa menembak di Ronde 1 (nerf 2026-12-06)
-  if (!['night', 'morning', 'discussion', 'voting'].includes(demo.phase)) return false;
+  if (!['night', 'morning', 'discussion', 'voting', 'defense'].includes(demo.phase)) return false;
   const target = demo.players.find(p => p.id === targetId);
   if (!target || !target.alive || target.id === 'me') return false;
   demo.me.bullets--;
@@ -3371,7 +3659,10 @@ function demoCheckWin() {
   const survivorAlive = alive.find(p => p.role === 'survivor');
   const survNote = survivorAlive ? ` Penyintas (${survivorAlive.name}) juga menang karena masih hidup.` : '';
   if (!wolves.length) return { winner: 'village', text: 'Semua tim Serigala sudah habis. Warga menang!' + survNote };
-  if (wolves.length >= villagers.length && villagers.length > 0) return { winner: 'wolf', text: 'Jumlah Serigala sudah sama dengan Warga. Serigala menang!' + survNote };
+  if (settings.badWinMode === 'habisi') {
+    const goodAlive = alive.filter(p => { const f = demoFactionOf(p); return f === 'good' || f === 'Mayor'; });
+    if (!goodAlive.length) return { winner: 'wolf', text: 'Semua Pihak Baik sudah habis. Serigala menang!' + survNote };
+  } else if (wolves.length >= villagers.length && villagers.length > 0) return { winner: 'wolf', text: 'Jumlah Serigala sudah sama dengan Warga. Serigala menang!' + survNote };
   if (wolves.length === 0 && villagers.length === 0) return { winner: 'neutral', text: 'Hanya peran netral yang tersisa.' };
   return null;
 }
@@ -3429,6 +3720,17 @@ window.__werewolfDemo = {
   demoPickNight: (id, step) => demoPickNight(id, step || (demo && demo.nightStep)),
   demoCastVote,
   demoCastAbstain,
+  demoCastSkip,
+  demoSpeakerDone,
+  demoRaiseHand,
+  demoDefenseDone,
+  demoCastExecution,
+  demoTallyExecution,
+  demoDiscussion: () => demo && demo.discussion,
+  demoSkipCooldown: () => !!(demo && demo.skipCooldown),
+  demoSaveCooldown: () => !!(demo && demo.saveCooldown),
+  setDiscussionMode: v => { settings.discussionMode = v; const el = $('discussion-mode'); if (el) el.value = v; return settings.discussionMode; },
+  setBadWinMode: v => { settings.badWinMode = v; const el = $('bad-win-mode'); if (el) el.value = v; return settings.badWinMode; },
   turnCfg: () => demo && demo.turnCfgSec,
   turnDur: () => demo && demo.turnDurSec,
   skipBotTurn: () => demoSkipBotTurn(),
@@ -3496,6 +3798,12 @@ window.__werewolfDemo = {
   presetCounts: (preset, n) => presetCounts(preset, n),
   demoTallyVotes: () => demoTallyVotes(),
   demoStartVoting: () => demoStartVoting(),
+  demoStartDiscussion: () => demoStartDiscussion(),
+  demoStartDefense: () => demoStartDefense(),
+  demoStartExecution: () => demoStartExecution(),
+  demoSetExecutionVotes: v => { demo.executionVotes = v; return demo.executionVotes; },
+  demoSetSkipCooldown: v => { demo.skipCooldown = !!v; return demo.skipCooldown; },
+  demoSetSaveCooldown: v => { demo.saveCooldown = !!v; return demo.saveCooldown; },
   demoFinishTally: (out, totals, entries) => demoFinishTally(out, totals, entries),
   demoMeDoctorVictims: () => demo && demo.me && demo.me.doctorVictims,
   demoNight: () => demo && demo.night,
