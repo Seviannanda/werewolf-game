@@ -47,12 +47,12 @@ werewolf-game/
   Pemburu, Cupid (ikatan kekasih aktif mulai Malam 2), Kekasih,
   Wali Kota (vote ×2 hanya saat voting seri + veto hukuman gantung
   1x sepanjang game),
-  Murid Peramal, Tukang Batu, Pengkhianat (terbaca Pihak Jahat, tahu 1
+  Murid Peramal, Saudara Rahasia, Pengkhianat (terbaca Pihak Jahat, tahu 1
   Serigala), Alpha (ubah 1 warga mulai Malam 2, terbaca Pihak Jahat),
   Serigala Tunggal
   (terbaca Pihak Jahat, menang tetap solo), Serigala Murka (digantung atau ditembak
   Polisi → pack murka, malam berikut bunuh 2), Lycan (terbaca Pihak Baik), Badut,
-  Polisi (tembak kapan saja mulai Ronde 2, 2 peluru; tidak bisa
+  Polisi (tembak siang/malam mulai Ronde 2, 2 peluru, termasuk saat eksekusi; tidak bisa
   menembak di Ronde 1; salah tembak Pihak Baik ikut mati),
   Penyelidik (petunjuk barang samar), Castor & Pollux
   (saudara Divided Sibling; Castor kebal serangan Serigala), Fatamorgana
@@ -82,7 +82,7 @@ werewolf-game/
 - **Timer per fase, diatur Room Master, 5 detik – 1 menit**:
   SEMUA langkah malam punya timer sendiri — Peniru, Cupid, Kekasih,
   Serigala, Alpha, Fatamorgana, Penyihir Jahat, Peramal, Penyelidik,
-  Pembunuh Berantai, Dokter, Penjaga, Penyihir, Wabah — plus Voting.
+  Penyelidik, Wabah, Pembunuh Berantai, Penjaga, Dokter, Penyihir — plus Voting.
   Diskusi terpisah 1–5 menit, pembelaan kandidat 30–90 detik (default 60). Preset: Kilat / Normal / Santai.
   Tampilan lobby sederhana: preset + 3 slider (Malam = semua peran
   malam sekaligus, Voting, Diskusi); detail per peran ada di balik
@@ -100,8 +100,10 @@ werewolf-game/
   (pilih dulu, lalu ✅ Konfirmasi — bisa diubah sebelum semua vote
   masuk). Tally live hanya terlihat di dalam pack. Suara terbanyak
   menang; kalau semua serigala sudah vote langsung dihitung, kalau
-  timer habis dihitung vote yang sudah masuk. Seri = diundi acak di antara yang seri — Narator tidak memutuskan
-  siapa yang dimakan.
+  timer habis dihitung vote yang sudah masuk. Seri dan pack yang voting
+  lebih dari 2 = pack voting ulang di antara target yang seri (masih
+  seri baru diundi acak); pack 2 atau kurang langsung diundi acak.
+  Narator tidak memutuskan siapa yang dimakan.
 - **Mode Narator (slot terpisah)**: di Lobby (⚙️ Pengaturan Room
   Master), centang "🎙️ Mode Narator — Berperan sebagai Narator" —
   pembuat room jadi Narator,
@@ -175,7 +177,7 @@ werewolf-game/
   cooldown lanjut.
 - **Pembelaan + Keputusan Eksekusi**: kandidat terpilih membela diri
   (default 60 detik, host atur 30–90), lalu desa voting **Gantung vs
-  Selamatkan** (kandidat ikut voting; Selamatkan menang hanya kalau
+  Selamatkan** (kandidat TIDAK ikut voting; Selamatkan menang hanya kalau
   suaranya melebihi Gantung; seri/tidak ada suara = Gantung). Kalau
   Selamatkan menang, eksekusi berikutnya Selamatkan cooldown. Veto
   Wali Kota 1x hanya muncul setelah hasil Gantung.
@@ -183,8 +185,15 @@ werewolf-game/
   Serigala menang saat jumlahnya sama dengan Warga) atau **Habisi
   Semua Good** (hardcore, Serigala menang hanya kalau tidak ada
   Pihak Baik yang hidup; Netral tidak menghalangi).
+- **Voting seri → voting ulang (patch #2)**: voting siang seri (setelah
+  suara Wali Kota ×2 dicoba) diadakan satu kali voting ulang, pilihan
+  hanya kandidat yang seri, kandidat seri tidak ikut memilih, Skip
+  tidak tersedia; masih seri = tidak ada yang dikeluarkan dan cooldown
+  Skip lanjut. Kandidat eksekusi juga tidak ikut voting
+  Gantung/Selamatkan.
 - **Rename peran**: peran cub menjadi **Serigala Murka**, peran
-  tanner menjadi **Badut** (hanya nama tampilan, skill sama).
+  tanner menjadi **Badut**, peran mason menjadi **Saudara Rahasia**
+  (hanya nama tampilan, skill sama).
 - **13 event malam** (8 lama + 5 baru): Bulan Purnama, Kabut Tebal,
   Gerhana Bulan, Anjing Desa Menggonggong, Badai Petir, Wabah,
   Pasar Gelap, Malam Sunyi, **Bulan Darah** (hasil terawangan
@@ -192,12 +201,15 @@ werewolf-game/
   **Malam Bertabur Bintang** (Peramal & Penyihir Jahat cek 2 pemain),
   **Kabut Racun** (Penyihir & Dokter tidak beraksi), **Gempa Bumi**
   (2 pemain acak tidak bisa voting).
-- **Urutan langkah malam** (server + demo sama): Peniru /
-  Cupid / Kekasih (Malam 1 saja) → Serigala (pack vote) → Alpha →
-  Fatamorgana → Penyihir Jahat → Peramal → Penyelidik → Pembunuh Berantai →
-  Dokter (selamatkan dari daftar korban) → Penjaga → Penyihir →
-  Wabah. Polisi menembak kapan saja di luar urutan malam
-  (tidak bisa menembak di Ronde 1).
+- **Urutan langkah malam** (server + demo sama, patch #2): Peniru →
+  Cupid → Kekasih (Malam 1 saja) → Serigala (pack vote) → Alpha →
+  Fatamorgana → Penyihir Jahat → Peramal → Penyelidik → Wabah →
+  Pembunuh Berantai → Penjaga → Dokter (selamatkan dari daftar korban;
+  korban yang sudah dilindungi Penjaga tidak masuk daftar, dan daftar
+  kosong tidak memakai cooldown Dokter) → Penyihir. Polisi bisa
+  menembak siang maupun malam di luar urutan malam, termasuk saat
+  voting ulang, pembelaan, dan keputusan eksekusi (menembak kandidat
+  eksekusi membatalkan eksekusi; tidak bisa menembak di Ronde 1).
   Malam 1: Serigala belum saling tahu (buta, tidak melihat daftar
   pack). Nama pemain yang sedang beraksi tidak pernah ditampilkan —
   hanya Narator yang melihat aktornya di History. Fatamorgana

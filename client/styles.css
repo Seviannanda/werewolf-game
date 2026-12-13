@@ -742,3 +742,11 @@ body.phase-day .sky .moon{box-shadow:0 0 34px 10px rgba(253,230,138,.35), 0 0 90
 #defense-box button{width:100%}
 #btn-abstain:disabled{opacity:.45}
 @media (max-width:520px){#discuss-box .row button,#execution-box .row button{flex:1 1 100%}}
+
+/* ---- Patch #2: panel Polisi siang + voting ulang ---- */
+#sheriff-box{background:rgba(255,255,255,.05);border:1px solid var(--line-soft);border-radius:14px;padding:14px;margin:12px 0}
+#sheriff-box h3{margin:0 0 6px}
+#sheriff-box.sheriff-day{border:2px solid #f59e0b;background:rgba(245,158,11,.14);box-shadow:0 0 0 3px rgba(245,158,11,.18)}
+#sheriff-targets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#sheriff-targets button{flex:1 1 120px;min-width:0}
+@media (max-width:520px){#sheriff-targets button{flex:1 1 42%}}

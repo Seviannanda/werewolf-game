@@ -200,8 +200,8 @@
          berisi timeline aksi tiap ronde (vote Serigala, Penyihir, Peramal, korban
          pagi, voting siang) + kalimat cerita siap baca — hanya Narator
          yang melihatnya. Pilihan event manual hanya muncul di tab Naskah
-         saat fase 'event'. Vote Serigala yang seri DIUNDI ACAK oleh
-         server/demo, bukan dipilih Narator. -->
+         saat fase 'event'. Vote Serigala yang seri divoting ulang oleh pack (kalau pack > 2),
+         bukan dipilih Narator. -->
     <div id="narrator-panel" class="narrator-panel hidden">
       <h3>🎙️ Panel Narator</h3>
       <div class="narr-tabs" role="tablist">
@@ -316,6 +316,8 @@
         </ol>
         <h3>⏱️ Timer &amp; pengaturan</h3>
         <p>Room Master mengatur timer per fase: Serigala 30 detik, peran malam lain 20 detik, Voting 30, Diskusi 120 detik. Bisa diubah 5 detik–1 menit (diskusi 1–5 menit, pembelaan kandidat 30–90 detik). Jumlah pemain 6–40 (atau Custom). Preset peran seimbang — peran khusus ikut bertambah kalau pemain bertambah, Warga hanya pengisi sisa dan tidak pernah mendominasi: contoh 40 pemain, Klasik = 8 Serigala + 17 peran khusus + 15 Warga; Lengkap = 8 Serigala + 21 peran khusus + 11 Warga; Chaos = 7 Serigala + 1 Alpha + 26 peran khusus/solo + 6 Warga. Centang setting manual untuk mengikuti preset, dan preset otomatis jadi Custom kalau kamu ubah +/−. Di mode manual, total peran selalu sama dengan jumlah pemain (Warga mengisi sisa otomatis), dan tombol Mulai nonaktif kalau total belum sama.</p>
+        <h3>🗳️ Voting seri &amp; urutan malam</h3>
+        <p>Voting siang yang seri diadakan <b>voting ulang</b> di antara kandidat yang seri saja — kandidat seri tidak ikut memilih dan Skip tidak tersedia; masih seri berarti tidak ada yang digantung. Kandidat eksekusi juga tidak ikut voting Gantung/Selamatkan. Vote pack Serigala yang seri juga divoting ulang kalau pack yang voting lebih dari 2. Urutan malam: Peniru → Cupid → Kekasih → Serigala → Alpha → Fatamorgana → Penyihir Jahat → Peramal → Penyelidik → Wabah → Pembunuh Berantai → Penjaga → Dokter → Penyihir. Polisi bisa menembak siang hari juga, termasuk saat keputusan eksekusi.</p>
         <h3>🛡️ Anti-bot &amp; ringan</h3>
         <p>Kode room + batas percobaan join + rate limit, semua di server. Tanpa CAPTCHA gambar, tanpa video call, tanpa aset berat — makanya hemat kuota.</p>
         <h3>🌐 Multiplayer</h3>
