@@ -168,13 +168,20 @@ werewolf-game/
   ✋ Minta giliran, maks 45 detik per giliran, antri lagi dari belakang.
   Yang tidak dapat giliran mute dulu di voice (website tidak bisa
   mute Discord).
+- **Voting satu klik (patch #3)**: klik nama kandidat (atau Skip)
+  langsung mengirim vote — tidak ada langkah Kunci Vote lagi. Klik
+  nama lain sebelum hasil dihitung untuk mengganti vote. Jumlah
+  "Sudah vote: x/y pemain" tampil untuk semua orang (hanya hitungan,
+  bukan siapa memilih siapa). Host/Narator yang menekan Lanjut saat
+  belum semua vote diminta konfirmasi dulu.
 - **Voting Skip + cooldown**: Skip menggantikan Abstain. Skip menang
   hanya kalau suaranya melebihi kandidat teratas (seri = kandidat
   lanjut); kalau Skip menang, besok Skip dikunci untuk semua orang.
   Tidak milih sampai timer habis = Skip saat Skip tersedia, suara
   hangus saat Skip cooldown. Cooldown hanya selesai setelah ada
-  kandidat terpilih; seri/tidak ada kandidat/Festival Desa membuat
-  cooldown lanjut.
+  kandidat terpilih; seri/tidak ada kandidat membuat cooldown lanjut.
+  Di Festival Desa voting tetap jalan tapi tidak ada yang digantung
+  dan cooldown Skip/Selamatkan tidak berubah.
 - **Pembelaan + Keputusan Eksekusi**: kandidat terpilih membela diri
   (default 60 detik, host atur 30–90), lalu desa voting **Gantung vs
   Selamatkan** (kandidat TIDAK ikut voting; Selamatkan menang hanya kalau
@@ -194,13 +201,22 @@ werewolf-game/
 - **Rename peran**: peran cub menjadi **Serigala Murka**, peran
   tanner menjadi **Badut**, peran mason menjadi **Saudara Rahasia**
   (hanya nama tampilan, skill sama).
-- **13 event malam** (8 lama + 5 baru): Bulan Purnama, Kabut Tebal,
-  Gerhana Bulan, Anjing Desa Menggonggong, Badai Petir, Wabah,
-  Pasar Gelap, Malam Sunyi, **Bulan Darah** (hasil terawangan
-  Peramal terbalik), **Festival Desa** (besok tidak ada voting),
-  **Malam Bertabur Bintang** (Peramal & Penyihir Jahat cek 2 pemain),
-  **Kabut Racun** (Penyihir & Dokter tidak beraksi), **Gempa Bumi**
-  (2 pemain acak tidak bisa voting).
+- **13 event malam** (patch #3 nerf event): mode acak tiap malam
+  mulai ronde 2 ada **50% peluang tanpa event** dan event yang sama
+  tidak keluar dua malam beruntun (mode manual Narator bebas memilih
+  apa pun, termasuk mengulang; Malam 1 tetap tanpa event). Isinya:
+  Bulan Purnama, Kabut Tebal, **Gerhana Bulan** (Serigala termasuk
+  Alpha convert & Peramal tidak beraksi; Pembunuh Berantai tetap
+  beraksi), Anjing Desa Menggonggong, Badai Petir, Wabah,
+  **Pasar Gelap** (bonus ramuan Penyihir hanya Pasar Gelap pertama
+  se-game, tidak menumpuk; tanpa Penyihir Dokter selamatkan 2),
+  Malam Sunyi, **Bulan Darah** (hasil terawangan Peramal
+  ❓ Tidak jelas, bukan terbalik), **Festival Desa** (diskusi &
+  voting tetap jalan dan hasilnya diumumkan, tapi tidak ada yang
+  digantung), **Malam Bertabur Bintang** (Peramal & Penyihir Jahat
+  cek 2 pemain), **Kabut Racun** (hanya Penyihir tidak beraksi,
+  Dokter tetap bisa), **Gempa Bumi** (2 pemain acak tidak bisa
+  voting).
 - **Urutan langkah malam** (server + demo sama, patch #2): Peniru →
   Cupid → Kekasih (Malam 1 saja) → Serigala (pack vote) → Alpha →
   Fatamorgana → Penyihir Jahat → Peramal → Penyelidik → Wabah →
